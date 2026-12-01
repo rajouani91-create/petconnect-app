@@ -21,9 +21,15 @@ type Mode = { kind: 'add' } | { kind: 'edit'; row: VaccinationRow } | null;
 
 /** Vorschläge für den Namen (eigene Eingabe bleibt möglich) */
 const SUGGESTIONS: MessageKey[] = ['vsRabies', 'vsDistemper', 'vsParvo', 'vsHepatitis', 'vsLepto', 'vsKennel', 'vsCatFlu', 'vsPanleuk', 'vsLeukosis'];
+/** Übliche Impfungen je Tierart als Schnellauswahl; andere Arten sehen die ganze Liste, Freitext bleibt immer möglich */
+const SUGGESTIONS_BY_SPECIES: Partial<Record<string, MessageKey[]>> = {
+  dog: ['vsRabies', 'vsDistemper', 'vsParvo', 'vsHepatitis', 'vsLepto', 'vsKennel'],
+  cat: ['vsCatFlu', 'vsPanleuk', 'vsRabies', 'vsLeukosis'],
+};
+export const vaccSuggestions = (species: string | null | undefined): MessageKey[] => SUGGESTIONS_BY_SPECIES[species ?? ''] ?? SUGGESTIONS;
 
 /** Impfungen: nächste Fälligkeit oben, Status als Text, Praxis-Einträge nicht änderbar. */
-export function VaccinationSection({ petId, editable, today, myId, names }: { petId: string; editable: boolean; today: string; myId: string | undefined; names: ReadonlyMap<string, string> }) {
+export function VaccinationSection({ petId, editable, today, myId, names, species }: { petId: string; editable: boolean; today: string; myId: string | undefined; names: ReadonlyMap<string, string>; species?: string | null }) {
   const { t, lang } = useI18n();
   const [rows, setRows] = useState<VaccinationRow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -131,6 +137,7 @@ export function VaccinationSection({ petId, editable, today, myId, names }: { pe
           )}
           {editable && mode && (
             <VaccinationForm
+              suggestions={vaccSuggestions(species)}
               key={mode.kind === 'edit' ? mode.row.id : 'add'}
               today={today}
               title={mode.kind === 'edit' ? t('vcEditTitle') : t('vcAdd')}
@@ -160,12 +167,14 @@ export function VaccinationSection({ petId, editable, today, myId, names }: { pe
 }
 
 function VaccinationForm({
+  suggestions,
   initial,
   today,
   title,
   onSave,
   onCancel,
 }: {
+  suggestions: MessageKey[];
   initial: VaccFormValues;
   today: string;
   title: string;
@@ -212,11 +221,19 @@ function VaccinationForm({
     <form className="add-form stack" onSubmit={submit} noValidate aria-labelledby={`${uid}-h`}>
       <h3 id={`${uid}-h`}>{title}</h3>
       <Field id={`${uid}-name`} label={t('vcName')} hint={t('vcNameHint')} error={fe('name')} required>
-        {(a) => <input {...a} ref={refs.name} type="text" list={`${uid}-list`} maxLength={VACC_NAME_MAX} autoComplete="off" value={v.name} onChange={(e) => set('name', e.target.value)} />}
+        {(a) => <input {...a} ref={refs.name} type="text" maxLength={VACC_NAME_MAX} autoComplete="off" value={v.name} onChange={(e) => set('name', e.target.value)} />}
       </Field>
-      <datalist id={`${uid}-list`}>
-        {SUGGESTIONS.map((k) => <option key={k} value={t(k)}>{t(k)}</option>)}
-      </datalist>
+      {/* Schnellauswahl als Chips statt <datalist>: Android zeigt datalist-Vorschläge nur unzuverlässig (leere Felder in der Tastaturleiste) */}
+      <div className="chips-wrap vacc-suggest" role="group" aria-label={t('vcName')}>
+        {suggestions.map((k) => {
+          const label = t(k);
+          return (
+            <button key={k} type="button" className="chip" aria-pressed={v.name === label} onClick={() => set('name', label)}>
+              {label}
+            </button>
+          );
+        })}
+      </div>
       <div className="row-2">
         <Field id={`${uid}-given`} label={t('vcGivenOn')} error={fe('givenOn')} optional>
           {(a) => <input {...a} ref={refs.givenOn} type="date" max={today} value={v.givenOn} onChange={(e) => set('givenOn', e.target.value)} />}
