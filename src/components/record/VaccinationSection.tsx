@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { formatIsoDateShort, type MessageKey } from '../../i18n';
 import { addVaccination, deleteVaccination, listVaccinations, updateVaccination, type VaccinationRow } from '../../lib/api';
@@ -12,7 +12,7 @@ import {
   type VaccErrors,
   type VaccFormValues,
 } from '../../lib/record';
-import { Field } from '../Field';
+import { Field, type ControlProps } from '../Field';
 import { IconPlus, IconTrash } from '../Icons';
 import { Loading } from '../Loading';
 import { ByLine, ConfirmDelete, StatusLine, useFocusAfter, useStatus } from './shared';
@@ -221,19 +221,17 @@ function VaccinationForm({
     <form className="add-form stack" onSubmit={submit} noValidate aria-labelledby={`${uid}-h`}>
       <h3 id={`${uid}-h`}>{title}</h3>
       <Field id={`${uid}-name`} label={t('vcName')} hint={t('vcNameHint')} error={fe('name')} required>
-        {(a) => <input {...a} ref={refs.name} type="text" maxLength={VACC_NAME_MAX} autoComplete="off" value={v.name} onChange={(e) => set('name', e.target.value)} />}
+        {(a) => (
+          <VaccNameCombo
+            control={a}
+            inputRef={refs.name}
+            value={v.name}
+            options={suggestions.map((k) => t(k))}
+            toggleLabel={t('vcPickL')}
+            onChange={(val) => set('name', val)}
+          />
+        )}
       </Field>
-      {/* Schnellauswahl als Chips statt <datalist>: Android zeigt datalist-Vorschläge nur unzuverlässig (leere Felder in der Tastaturleiste) */}
-      <div className="chips-wrap vacc-suggest" role="group" aria-label={t('vcName')}>
-        {suggestions.map((k) => {
-          const label = t(k);
-          return (
-            <button key={k} type="button" className="chip" aria-pressed={v.name === label} onClick={() => set('name', label)}>
-              {label}
-            </button>
-          );
-        })}
-      </div>
       <div className="row-2">
         <Field id={`${uid}-given`} label={t('vcGivenOn')} error={fe('givenOn')} optional>
           {(a) => <input {...a} ref={refs.givenOn} type="date" max={today} value={v.givenOn} onChange={(e) => set('givenOn', e.target.value)} />}
@@ -248,5 +246,120 @@ function VaccinationForm({
         <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy}>{t('saveBtn')}</button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Eingabefeld mit Pfeil: Tippen auf den Pfeil klappt eine scrollbare Liste auf (wie ein Auswahlfeld),
+ * eigene Eingabe bleibt möglich. Ersetzt <datalist>, das Android nur als leere Tastatur-Vorschläge zeigt.
+ */
+function VaccNameCombo({
+  control,
+  inputRef,
+  value,
+  options,
+  toggleLabel,
+  onChange,
+}: {
+  control: ControlProps;
+  inputRef: RefObject<HTMLInputElement | null>;
+  value: string;
+  options: string[];
+  toggleLabel: string;
+  onChange: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = `${control.id}-list`;
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (open && active >= 0) listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' });
+  }, [open, active]);
+
+  const openList = () => {
+    setActive(Math.max(0, options.indexOf(value)));
+    setOpen(true);
+  };
+  const pick = (o: string) => {
+    onChange(o);
+    setOpen(false);
+    inputRef.current?.focus();
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) return openList();
+      const d = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => (i + d + options.length) % options.length);
+    } else if (e.key === 'Enter' && open && active >= 0) {
+      e.preventDefault();
+      pick(options[active]!);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div className="combo" ref={wrapRef}>
+      <input
+        {...control}
+        ref={inputRef}
+        type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="none"
+        aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+        maxLength={VACC_NAME_MAX}
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKey}
+      />
+      <button
+        type="button"
+        className="combo-toggle"
+        tabIndex={-1}
+        aria-label={toggleLabel}
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => (open ? setOpen(false) : openList())}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className={open ? 'up' : undefined}>
+          <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="combo-list" id={listId} role="listbox" ref={listRef}>
+          {options.map((o, i) => (
+            <button
+              key={o}
+              type="button"
+              tabIndex={-1}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={o === value}
+              className={i === active ? 'active' : undefined}
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => pick(o)}
+            >
+              {o}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

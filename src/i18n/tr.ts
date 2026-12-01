@@ -1004,6 +1004,7 @@ export const tr: Messages = {
   vcListL: "Aşılar",
   vcName: "Aşı",
   vcNameHint: "Listeden seçin veya kendiniz yazın",
+  vcPickL: "Aşı listesini göster",
   vcNoDates: "tarihsiz",
   vcNone: "Henüz aşı girilmedi.",
   vcPractice: "klinik tarafından girildi",

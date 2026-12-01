@@ -1004,6 +1004,7 @@ export const en: Messages = {
   vcListL: "Vaccinations",
   vcName: "Vaccination",
   vcNameHint: "Choose from the list or type your own",
+  vcPickL: "Show vaccination list",
   vcNoDates: "no dates",
   vcNone: "No vaccination entered yet.",
   vcPractice: "entered by the practice",

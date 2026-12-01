@@ -1004,6 +1004,7 @@ export const nl: Messages = {
   vcListL: "Vaccinaties",
   vcName: "Vaccinatie",
   vcNameHint: "Kies uit de lijst of typ zelf",
+  vcPickL: "Vaccinatielijst tonen",
   vcNoDates: "zonder datum",
   vcNone: "Nog geen vaccinatie ingevoerd.",
   vcPractice: "ingevoerd door de praktijk",

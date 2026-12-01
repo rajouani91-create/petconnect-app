@@ -1004,6 +1004,7 @@ export const fr: Messages = {
   vcListL: "Vaccinations",
   vcName: "Vaccination",
   vcNameHint: "Choisir dans la liste ou saisir librement",
+  vcPickL: "Afficher la liste des vaccins",
   vcNoDates: "sans date",
   vcNone: "Aucune vaccination saisie pour l'instant.",
   vcPractice: "saisi par le cabinet",

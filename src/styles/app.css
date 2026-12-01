@@ -1321,3 +1321,23 @@ button.tg-head:hover { background: var(--surface-2); }
 .nc-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
 .nc-col .nc-main { flex: none; }
 .nc-task { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* Impfname: Eingabefeld mit Pfeil und aufklappbarer, scrollbarer Liste */
+.combo { position: relative; }
+.combo > input { width: 100%; padding-right: 48px; }
+.combo-toggle {
+  position: absolute; top: 0; right: 0; height: 100%; width: 46px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 0; color: var(--fg); cursor: pointer;
+}
+.combo-toggle svg { transition: transform 0.15s; }
+.combo-toggle svg.up { transform: rotate(180deg); }
+.combo-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px);
+  margin: 0; padding: 4px 0; list-style: none;
+  max-height: 14rem; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background: var(--surface); border: 1px solid var(--control); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.combo-list [role="option"] { display: block; width: 100%; text-align: start; background: none; border: 0; color: var(--fg); font: inherit; padding: 12px 14px; min-height: 44px; cursor: pointer; }
+.combo-list [role="option"].active, .combo-list [role="option"]:hover { background: var(--surface-2); }
+.combo-list [role="option"][aria-selected="true"] { font-weight: 700; color: var(--brand); }
