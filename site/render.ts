@@ -289,8 +289,7 @@ ${[...GUIDES]
   .sort((a, b) => b.published.localeCompare(a.published))
   .slice(0, 3)
   .map((g) => {
-    const src = assets.img[g.image];
-    return `<li class="card"><a class="guide-card" href="${guidePath(g.slug)}" lang="de">${src ? `<img src="${src}" width="${g.imageWidth}" height="${g.imageHeight}" alt="">` : ''}<strong>${esc(g.h1)}</strong><span class="muted small">${esc(g.description)}</span><span class="guide-more">${esc(c.guides.more)} →</span></a></li>`;
+    return guideCard(g, assets, c.guides.more);
   })
   .join('\n')}
 </ul>
@@ -405,6 +404,12 @@ function guideSocial(g: Guide | null, title: string, description: string, path: 
 ${g ? `<meta property="article:published_time" content="${g.published}">\n<meta property="article:modified_time" content="${g.updated}">\n` : ''}`;
 }
 
+/** Karte eines Artikels (Startseite und Übersicht) */
+function guideCard(g: Guide, assets: Assets, more: string): string {
+  const src = assets.img[g.image];
+  return `<li class="card"><a class="guide-card" href="${guidePath(g.slug)}" lang="de">${src ? `<img src="${src}" width="${g.imageWidth}" height="${g.imageHeight}" alt="">` : ''}<strong>${esc(g.h1)}</strong><span class="muted small">${esc(g.description)}</span><span class="guide-more">${esc(more)} →</span></a></li>`;
+}
+
 /** Ein Ratgeber-Artikel (Deutsch) */
 export function renderGuide(slug: string, assets: Assets): string {
   const g = GUIDES.find((x) => x.slug === slug);
@@ -453,7 +458,7 @@ export function renderGuide(slug: string, assets: Assets): string {
 <h1>${esc(g.h1)}</h1>
 <p class="muted small">Stand: <time datetime="${g.updated}">${fmtDate(g.updated)}</time></p>
 ${g.intro.map((p) => `<p class="lead-sm">${esc(p)}</p>`).join('\n')}
-<figure class="guide-fig"><img src="${imgSrc}" width="${g.imageWidth}" height="${g.imageHeight}" alt="${esc(g.imageAlt)}"><figcaption class="muted small">Die Checkliste zum Speichern</figcaption></figure>
+<figure class="guide-fig"><img src="${imgSrc}" width="${g.imageWidth}" height="${g.imageHeight}" alt="${esc(g.imageAlt)}"><figcaption class="muted small">${esc(g.imageCaption)}</figcaption></figure>
 ${sections}
 <aside class="callout guide-tip"><h2>${esc(g.appTip.title)}</h2><p>${esc(g.appTip.text)}</p><p><a class="btn btn-primary" href="${APP_PATH}registrieren">Konto erstellen</a></p></aside>
 <p class="muted small">Allgemeine Hinweise ohne Anspruch auf Vollständigkeit. Sie ersetzen keine tierärztliche Beratung. Im Zweifel und im Notfall wenden Sie sich immer an Ihre Tierarztpraxis oder den tierärztlichen Notdienst.</p>
@@ -468,7 +473,7 @@ export function renderGuideIndex(assets: Assets): string {
   const ld = { '@context': 'https://schema.org', '@graph': [breadcrumb([{ name: 'PetConnect24', path: '/' }, { name: 'Ratgeber', path: GUIDES_PATH }])] };
   const list = [...GUIDES]
     .sort((a, b) => b.published.localeCompare(a.published))
-    .map((g) => `<li><a href="${guidePath(g.slug)}"><strong>${esc(g.h1)}</strong></a><br><span class="muted">${esc(g.description)}</span></li>`)
+    .map((g) => guideCard(g, assets, 'Weiterlesen'))
     .join('\n');
   return plainPage({
     assets,
@@ -480,7 +485,7 @@ export function renderGuideIndex(assets: Assets): string {
     body: `<article class="legal guide" lang="de">
 <h1>Ratgeber für Hund und Katze</h1>
 <p class="lead-sm">${esc(description)}</p>
-<ul class="guide-index">
+<ul class="guide-cards">
 ${list}
 </ul>
 </article>`,
