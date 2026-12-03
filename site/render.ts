@@ -1,9 +1,10 @@
 // Erzeugt das HTML der öffentlichen Seiten (Landingpage je Sprache, Impressum, Datenschutz, Konto löschen, 404),
 // Sitemap und robots.txt. Reine Funktionen ohne Dateizugriff: scripts/build-site.mjs schreibt die Ergebnisse nach dist/.
 
-import { APP_PATH, CONTACT_EMAIL, DEFAULT_LANG, DELETE_EMAIL, LANGUAGES, ORIGIN, type SiteLanguage } from './config';
+import { APP_PATH, CONTACT_EMAIL, DEFAULT_LANG, DELETE_EMAIL, LANGUAGES, ORIGIN, SOCIAL_PROFILES, type SiteLanguage } from './config';
 import { CONTENT, type LandingContent } from './content';
 import type { IconName } from './content/types';
+import { GUIDES, GUIDES_PATH, guidePath, type Guide } from './guides';
 
 export interface Assets {
   css: string;
@@ -101,8 +102,10 @@ function footer(c: LandingContent, lang: SiteLanguage): string {
 <li><a href="${LEGAL_PATHS.privacy}">${esc(c.footer.privacy)}</a></li>
 <li><a href="${LEGAL_PATHS.deleteAccount}">${esc(c.footer.deleteAccount)}</a></li>
 <li><a href="mailto:${CONTACT_EMAIL}">${esc(c.footer.contact)}</a></li>
+<li><a href="${GUIDES_PATH}"${lang.code === 'de' ? '' : ' hreflang="de"'}>${esc(c.footer.guides)}</a></li>
 ${LANGUAGES.map((l) => (l.code === lang.code ? `<li><span class="muted" lang="${l.hreflang}" aria-current="true">${esc(l.label)}</span></li>` : `<li><a href="${l.path}" hreflang="${l.hreflang}" lang="${l.hreflang}">${esc(l.label)}</a></li>`)).join('\n')}
 </ul>
+<p class="foot-social"><span class="muted">${esc(c.footer.follow)}:</span> ${SOCIAL_PROFILES.map((p) => `<a href="${esc(p.url)}" rel="me noopener" target="_blank">${esc(p.name)}</a>`).join(' ')}</p>
 ${note}
 <p class="muted small">${esc(c.footer.disclaimer)}</p>
 </div></footer>`;
@@ -147,6 +150,7 @@ ${LANGUAGES.filter((l) => l.code !== code)
         url: `${ORIGIN}/`,
         logo: `${ORIGIN}/icons/icon-512.png`,
         email: CONTACT_EMAIL,
+        sameAs: SOCIAL_PROFILES.map((p) => p.url),
       },
       {
         '@type': 'WebSite',
@@ -289,13 +293,13 @@ ${footer(c, lang)}
 `;
 }
 
-function plainPage(opts: { assets: Assets; title: string; description: string; path: string; robots: string; body: string; withForward?: boolean }): string {
+function plainPage(opts: { assets: Assets; title: string; description: string; path: string; robots: string; body: string; withForward?: boolean; extra?: string }): string {
   const lang = langOf(DEFAULT_LANG);
   const c = contentOf(DEFAULT_LANG);
   return `<!doctype html>
 <html lang="de" dir="ltr">
 <head>
-${headCommon({ assets: opts.assets, lang, title: opts.title, description: opts.description, canonical: url(opts.path), robots: opts.robots })}
+${headCommon({ assets: opts.assets, lang, title: opts.title, description: opts.description, canonical: url(opts.path), robots: opts.robots, extra: opts.extra })}
 </head>
 <body>
 <a class="skip" href="#inhalt">${esc(c.skip)}</a>
@@ -357,6 +361,116 @@ export function renderDeleteAccount(assets: Assets): string {
   });
 }
 
+const fmtDate = (iso: string): string => {
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+};
+
+const ldTag = (data: unknown): string => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+
+const breadcrumb = (items: { name: string; path: string }[]) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: url(it.path) })),
+});
+
+function guideSocial(g: Guide | null, title: string, description: string, path: string): string {
+  const image = url(`/og/${g ? g.ogImage : 'og-de.png'}`);
+  return `<meta property="og:type" content="${g ? 'article' : 'website'}">
+<meta property="og:url" content="${url(path)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:image" content="${image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${image}">
+${g ? `<meta property="article:published_time" content="${g.published}">\n<meta property="article:modified_time" content="${g.updated}">\n` : ''}`;
+}
+
+/** Ein Ratgeber-Artikel (Deutsch) */
+export function renderGuide(slug: string, assets: Assets): string {
+  const g = GUIDES.find((x) => x.slug === slug);
+  if (!g) throw new Error(`Unbekannter Ratgeber: ${slug}`);
+  const path = guidePath(g.slug);
+  const imgSrc = assets.img[g.image];
+  if (!imgSrc) throw new Error(`Bild fehlt in site/img: ${g.image}.webp`);
+  const ld = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Article',
+        headline: g.h1,
+        description: g.description,
+        image: url(`/og/${g.ogImage}`),
+        datePublished: g.published,
+        dateModified: g.updated,
+        inLanguage: 'de',
+        mainEntityOfPage: url(path),
+        author: { '@type': 'Organization', name: 'PetConnect24', url: `${ORIGIN}/` },
+        publisher: { '@id': `${ORIGIN}/#organization` },
+      },
+      breadcrumb([
+        { name: 'PetConnect24', path: '/' },
+        { name: 'Ratgeber', path: GUIDES_PATH },
+        { name: g.h1, path },
+      ]),
+    ],
+  };
+  const sections = g.sections
+    .map((sec) => {
+      const paras = (sec.paragraphs ?? []).map((p) => `<p>${esc(p)}</p>`).join('\n');
+      const items = sec.items?.length ? `<ul class="guide-list">\n${sec.items.map((it) => `<li><strong>${esc(it.term)}:</strong> ${esc(it.text)}</li>`).join('\n')}\n</ul>` : '';
+      return `<h2>${esc(sec.h2)}</h2>\n${paras}${items}`;
+    })
+    .join('\n');
+  return plainPage({
+    assets,
+    title: `${g.title} – PetConnect24`,
+    description: g.description,
+    path,
+    robots: 'index,follow',
+    extra: `${guideSocial(g, g.title, g.description, path)}${ldTag(ld)}\n`,
+    body: `<nav class="crumbs small" aria-label="Brotkrümelnavigation"><a href="/">Start</a> › <a href="${GUIDES_PATH}">Ratgeber</a></nav>
+<article class="legal guide" lang="de">
+<h1>${esc(g.h1)}</h1>
+<p class="muted small">Stand: <time datetime="${g.updated}">${fmtDate(g.updated)}</time></p>
+${g.intro.map((p) => `<p class="lead-sm">${esc(p)}</p>`).join('\n')}
+<figure class="guide-fig"><img src="${imgSrc}" width="${g.imageWidth}" height="${g.imageHeight}" alt="${esc(g.imageAlt)}"><figcaption class="muted small">Die Checkliste zum Speichern</figcaption></figure>
+${sections}
+<aside class="callout guide-tip"><h2>${esc(g.appTip.title)}</h2><p>${esc(g.appTip.text)}</p><p><a class="btn btn-primary" href="${APP_PATH}registrieren">Konto erstellen</a></p></aside>
+<p class="muted small">Allgemeine Hinweise ohne Anspruch auf Vollständigkeit. Sie ersetzen keine tierärztliche Beratung. Im Zweifel und im Notfall wenden Sie sich immer an Ihre Tierarztpraxis oder den tierärztlichen Notdienst.</p>
+</article>`,
+  });
+}
+
+/** Übersicht aller Ratgeber-Artikel */
+export function renderGuideIndex(assets: Assets): string {
+  const title = 'Ratgeber für Hund und Katze – PetConnect24';
+  const description = 'Checklisten und Tipps rund um Gesundheit, Notfall und Alltag mit Hund und Katze.';
+  const ld = { '@context': 'https://schema.org', '@graph': [breadcrumb([{ name: 'PetConnect24', path: '/' }, { name: 'Ratgeber', path: GUIDES_PATH }])] };
+  const list = [...GUIDES]
+    .sort((a, b) => b.published.localeCompare(a.published))
+    .map((g) => `<li><a href="${guidePath(g.slug)}"><strong>${esc(g.h1)}</strong></a><br><span class="muted">${esc(g.description)}</span></li>`)
+    .join('\n');
+  return plainPage({
+    assets,
+    title,
+    description,
+    path: GUIDES_PATH,
+    robots: 'index,follow',
+    extra: `${guideSocial(null, title, description, GUIDES_PATH)}${ldTag(ld)}\n`,
+    body: `<article class="legal guide" lang="de">
+<h1>Ratgeber für Hund und Katze</h1>
+<p class="lead-sm">${esc(description)}</p>
+<ul class="guide-index">
+${list}
+</ul>
+</article>`,
+  });
+}
+
 export function render404(assets: Assets): string {
   return plainPage({
     assets,
@@ -368,8 +482,11 @@ export function render404(assets: Assets): string {
   });
 }
 
+/** Alle öffentlichen, indexierbaren Seiten außer den Landingpages */
+const contentPaths = (): string[] => [LEGAL_PATHS.imprint, LEGAL_PATHS.privacy, LEGAL_PATHS.deleteAccount, GUIDES_PATH, ...GUIDES.map((g) => guidePath(g.slug))];
+
 export function sitemapPaths(): string[] {
-  return [...LANGUAGES.map((l) => l.path), LEGAL_PATHS.imprint, LEGAL_PATHS.privacy, LEGAL_PATHS.deleteAccount];
+  return [...LANGUAGES.map((l) => l.path), ...contentPaths()];
 }
 
 export function renderSitemap(lastmod: string): string {
@@ -388,7 +505,7 @@ export function renderRobots(): string {
 
 /** Zeilen für public/_headers: Sicherheits- und Cache-Header der erzeugten Seiten */
 export function generatedHeaders(): string {
-  const base = [...LANGUAGES.map((l) => l.path), LEGAL_PATHS.imprint, LEGAL_PATHS.privacy, LEGAL_PATHS.deleteAccount];
+  const base = [...LANGUAGES.map((l) => l.path), ...contentPaths()];
   // Netlify ordnet Kopfzeilen der aufgerufenen Adresse zu: auch die Schreibweise ohne bzw. mit Schrägstrich am Ende abdecken
   const variants = base.flatMap((p) => (p === '/' ? [p] : p.endsWith('/') ? [p, p.slice(0, -1)] : [p, `${p}/`]));
   const pages = [...variants, '/404.html'];
@@ -399,9 +516,9 @@ export function generatedHeaders(): string {
 
 /** Zeilen für public/_redirects: die statischen Seiten auch ohne Schrägstrich am Ende ausliefern */
 export function generatedRedirects(): string {
-  const rules = [...LANGUAGES.map((l) => l.path).filter((p) => p !== '/'), LEGAL_PATHS.imprint, LEGAL_PATHS.privacy, LEGAL_PATHS.deleteAccount].map((p) => {
+  const rules = [...LANGUAGES.map((l) => l.path).filter((p) => p !== '/'), ...contentPaths()].map((p) => {
     const dir = p.replace(/\/$/, '');
-    return `${dir.padEnd(22)}${dir}/index.html`.padEnd(54) + ' 200';
+    return `${`${dir} `.padEnd(22)}${dir}/index.html`.padEnd(54) + ' 200';
   });
   return `\n# --- automatisch erzeugt (scripts/build-site.mjs) ---\n${rules.join('\n')}\n`;
 }

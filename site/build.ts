@@ -6,12 +6,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ImprintBody, PrivacyBody } from '../src/pages/legalContent';
 import { LANGUAGES } from './config';
+import { GUIDES, GUIDES_PATH, guidePath } from './guides';
 import {
   generatedHeaders,
   generatedRedirects,
   LEGAL_PATHS,
   render404,
   renderDeleteAccount,
+  renderGuide,
+  renderGuideIndex,
   renderLanding,
   renderLegal,
   renderRobots,
@@ -75,6 +78,10 @@ export function buildSite(root: string, dist: string): { pages: string[] } {
   write(join(dist, LEGAL_PATHS.deleteAccount, 'index.html'), renderDeleteAccount(assets));
   write(join(dist, '404.html'), render404(assets));
 
+  // Ratgeber (Deutsch)
+  write(join(dist, GUIDES_PATH, 'index.html'), renderGuideIndex(assets));
+  for (const g of GUIDES) write(join(dist, guidePath(g.slug), 'index.html'), renderGuide(g.slug, assets));
+
   // Vorschaubilder für soziale Netzwerke
   if (existsSync(join(site, 'og'))) cpSync(join(site, 'og'), join(dist, 'og'), { recursive: true });
 
@@ -84,5 +91,5 @@ export function buildSite(root: string, dist: string): { pages: string[] } {
   appendFileSync(join(dist, '_headers'), generatedHeaders());
   appendFileSync(join(dist, '_redirects'), generatedRedirects());
 
-  return { pages: [...pages, LEGAL_PATHS.imprint, LEGAL_PATHS.privacy, LEGAL_PATHS.deleteAccount, '/404.html'] };
+  return { pages: [...pages, LEGAL_PATHS.imprint, LEGAL_PATHS.privacy, LEGAL_PATHS.deleteAccount, GUIDES_PATH, ...GUIDES.map((g) => guidePath(g.slug)), '/404.html'] };
 }

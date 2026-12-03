@@ -22,5 +22,5 @@ export interface LandingContent {
   vets: { eyebrow: string; title: string; text: string; benefits: Point[]; status: string; cta: string; ctaNote: string; mailSubject: string; mailBody: string };
   faq: { title: string; items: { q: string; a: string }[] };
   final: { title: string; text: string; cta: string };
-  footer: { tagline: string; imprint: string; privacy: string; deleteAccount: string; contact: string; legalNote: string; disclaimer: string };
+  footer: { tagline: string; imprint: string; privacy: string; deleteAccount: string; contact: string; guides: string; follow: string; legalNote: string; disclaimer: string };
 }

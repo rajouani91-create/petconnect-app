@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { APP_BASE } from '../src/lib/appUrl';
-import { APP_PATH, DEFAULT_LANG, LANGUAGES, ORIGIN } from './config';
+import { APP_PATH, DEFAULT_LANG, LANGUAGES, ORIGIN, SOCIAL_PROFILES } from './config';
+import { GUIDES, GUIDES_PATH, guidePath } from './guides';
 import { CONTENT } from './content';
-import { LEGAL_PATHS, generatedHeaders, generatedRedirects, render404, renderDeleteAccount, renderLanding, renderLegal, renderRobots, renderSitemap, sitemapPaths, type Assets } from './render';
+import { LEGAL_PATHS, generatedHeaders, generatedRedirects, render404, renderDeleteAccount, renderGuide, renderGuideIndex, renderLanding, renderLegal, renderRobots, renderSitemap, sitemapPaths, type Assets } from './render';
 
 const ASSETS: Assets = { css: '/site/site.test.css', script: '/site/forward.test.js', preload: ['/site/fonts/a.woff2'], img: { heute: '/site/img/heute.x.webp', erinnerungen: '/site/img/e.x.webp', tierakte: '/site/img/t.x.webp', assistent: '/site/img/a.x.webp' } };
+const ASSETS_ALL: Assets = { ...ASSETS, img: { ...ASSETS.img, ...Object.fromEntries(GUIDES.map((g) => [g.image, `/site/img/${g.image}.x.webp`])) } };
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 /** Alle Schlüsselpfade eines Objekts (Arrays: Länge und Elementform) */
@@ -116,8 +118,11 @@ describe('Landingpage ohne JavaScript', () => {
         expect(i).toMatch(/ width="\d+"/);
       }
       const body = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
-      const external = (body.match(/(?:href|src)="(https?:\/\/[^"]+)"/g) ?? []).filter((x) => !x.includes(ORIGIN));
+      // Ausnahme: bewusste Links auf die eigenen Profile in sozialen Netzwerken (keine eingebundenen Inhalte)
+      const social = new Set(SOCIAL_PROFILES.map((p) => `href="${p.url}"`));
+      const external = (body.match(/(?:href|src)="(https?:\/\/[^"]+)"/g) ?? []).filter((x) => !x.includes(ORIGIN) && !social.has(x));
       expect(external).toEqual([]);
+      expect(body).not.toMatch(/src="https?:\/\//);
     });
 
     it(`${l.code}: Links zur App, Registrierung und Rechtsseiten`, () => {
@@ -291,5 +296,60 @@ describe('Weiterleitungs-Skript der Landingpage (site/forward.js)', () => {
   it('Gesperrter Speicher: kein Fehler, Landingpage bleibt', () => {
     expect(() => run({ throwing: true })).not.toThrow();
     expect(run({ throwing: true })).not.toHaveBeenCalled();
+  });
+});
+
+describe('Ratgeber und soziale Profile', () => {
+  it('Jeder Artikel: eine H1, Canonical, indexierbar, Bild mit alt und Größe, Hinweis auf Tierarzt, gültige strukturierte Daten', () => {
+    for (const g of GUIDES) {
+      const html = renderGuide(g.slug, ASSETS_ALL);
+      expect(html.match(/<h1[ >]/g)?.length).toBe(1);
+      expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${guidePath(g.slug)}">`);
+      expect(html).toContain('content="index,follow"');
+      expect(html).toMatch(/<img src="[^"]+" width="\d+" height="\d+" alt="[^"]+">/);
+      expect(html).toContain('tierärztliche');
+      expect(html).toContain(`content="${ORIGIN}/og/${g.ogImage}"`);
+      const ld = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1] ?? ''));
+      expect(ld.length).toBeGreaterThan(0);
+      expect(JSON.stringify(ld)).toContain('"Article"');
+      expect(JSON.stringify(ld)).toContain('"BreadcrumbList"');
+    }
+  });
+
+  it('Artikel: keine Dosierungen, keine Versprechen', () => {
+    for (const g of GUIDES) {
+      const html = renderGuide(g.slug, ASSETS_ALL);
+      expect(html).not.toMatch(/\d+\s?(mg|ml|g\/kg)\b/i);
+      expect(html).not.toMatch(/kostenlos|garantiert|100\s?%/i);
+    }
+  });
+
+  it('Übersicht listet alle Artikel', () => {
+    const html = renderGuideIndex(ASSETS_ALL);
+    for (const g of GUIDES) expect(html).toContain(`href="${guidePath(g.slug)}"`);
+    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${GUIDES_PATH}">`);
+  });
+
+  it('Ratgeber stehen in Sitemap, Kopfzeilen und Weiterleitungen', () => {
+    const xml = renderSitemap('2026-12-03');
+    const h = generatedHeaders();
+    const r = generatedRedirects();
+    for (const p of [GUIDES_PATH, ...GUIDES.map((g) => guidePath(g.slug))]) {
+      expect(xml).toContain(`<loc>${ORIGIN}${p}</loc>`);
+      expect(h).toMatch(new RegExp(`^${p}\\n`, 'm'));
+      expect(r).toContain(`${p}index.html`);
+    }
+    // Jede erzeugte Regel hat genau drei durch Leerraum getrennte Teile, auch bei langen Pfaden
+    for (const line of r.split('\n').filter((l) => l.startsWith('/'))) expect(line.trim().split(/\s+/)).toHaveLength(3);
+  });
+
+  it('Fußzeile verlinkt Ratgeber und alle Profile; Organisation nennt die Profile (sameAs)', () => {
+    for (const l of LANGUAGES) {
+      const html = renderLanding(l.code, ASSETS);
+      expect(html).toContain(`href="${GUIDES_PATH}"`);
+      for (const p of SOCIAL_PROFILES) expect(html).toContain(`href="${p.url}"`);
+      expect(html).toContain('"sameAs"');
+    }
+    expect(SOCIAL_PROFILES.every((p) => p.url.startsWith('https://'))).toBe(true);
   });
 });
