@@ -1004,6 +1004,7 @@ export const ar: Messages = {
   vcListL: "التطعيمات",
   vcName: "التطعيم",
   vcNameHint: "اختر من القائمة أو اكتب بنفسك",
+  vcPickL: "عرض قائمة التطعيمات",
   vcNoDates: "بدون تاريخ",
   vcNone: "لم يُدخل أي تطعيم بعد.",
   vcPractice: "أدخلته العيادة",

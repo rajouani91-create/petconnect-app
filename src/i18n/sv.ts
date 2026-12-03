@@ -1004,6 +1004,7 @@ export const sv: Messages = {
   vcListL: "Vaccinationer",
   vcName: "Vaccination",
   vcNameHint: "Välj i listan eller skriv själv",
+  vcPickL: "Visa vaccinationslistan",
   vcNoDates: "utan datum",
   vcNone: "Ingen vaccination inlagd ännu.",
   vcPractice: "inlagd av kliniken",

@@ -1004,6 +1004,7 @@ export const ru: Messages = {
   vcListL: "Прививки",
   vcName: "Прививка",
   vcNameHint: "Выберите из списка или введите сами",
+  vcPickL: "Показать список прививок",
   vcNoDates: "без даты",
   vcNone: "Прививки ещё не внесены.",
   vcPractice: "внесено клиникой",

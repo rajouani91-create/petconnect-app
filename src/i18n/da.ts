@@ -1004,6 +1004,7 @@ export const da: Messages = {
   vcListL: "Vaccinationer",
   vcName: "Vaccination",
   vcNameHint: "Vælg på listen eller skriv selv",
+  vcPickL: "Vis vaccinationsliste",
   vcNoDates: "uden dato",
   vcNone: "Ingen vaccination indtastet endnu.",
   vcPractice: "indtastet af klinikken",

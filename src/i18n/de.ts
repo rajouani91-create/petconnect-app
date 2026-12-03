@@ -1003,6 +1003,7 @@ export const de = {
   vcListL: "Impfungen",
   vcName: "Impfung",
   vcNameHint: "Aus der Liste wählen oder selbst eingeben",
+  vcPickL: "Impfungsliste anzeigen",
   vcNoDates: "ohne Datum",
   vcNone: "Noch keine Impfung eingetragen.",
   vcPractice: "von der Praxis eingetragen",
