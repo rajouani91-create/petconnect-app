@@ -11,7 +11,7 @@ interface Point {
 export interface LandingContent {
   meta: { title: string; description: string; ogAlt: string; appDescription: string };
   skip: string;
-  nav: { features: string; ai: string; vets: string; how: string; faq: string; login: string; start: string; language: string; home: string };
+  nav: { features: string; ai: string; vets: string; how: string; faq: string; guides: string; login: string; start: string; language: string; home: string };
   hero: { eyebrow: string; title: string; sub: string; cta: string; ctaSecondary: string; note: string; imageAlt: string };
   features: { title: string; intro: string; items: { icon: IconName; title: string; text: string }[] };
   how: { title: string; steps: Point[] };
@@ -21,6 +21,8 @@ export interface LandingContent {
   trust: { title: string; items: Point[]; note: string; link: string; deleteLink: string };
   vets: { eyebrow: string; title: string; text: string; benefits: Point[]; status: string; cta: string; ctaNote: string; mailSubject: string; mailBody: string };
   faq: { title: string; items: { q: string; a: string }[] };
+  /** Abschnitt mit den neuesten Ratgeber-Artikeln (Artikel selbst nur auf Deutsch) */
+  guides: { title: string; text: string; more: string; all: string };
   final: { title: string; text: string; cta: string };
   footer: { tagline: string; imprint: string; privacy: string; deleteAccount: string; contact: string; guides: string; follow: string; legalNote: string; disclaimer: string };
 }

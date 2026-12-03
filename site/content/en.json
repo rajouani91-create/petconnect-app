@@ -12,6 +12,7 @@
     "vets": "For practices",
     "how": "How it works",
     "faq": "FAQ",
+    "guides": "Guides",
     "login": "Sign in",
     "start": "Create account",
     "language": "Language",
@@ -205,6 +206,12 @@
         "a": "In the app under “More → Account → Delete account”, or by email via the “Delete account” page. Deletion takes place within 30 days."
       }
     ]
+  },
+  "guides": {
+    "title": "Guides for dogs and cats",
+    "text": "Checklists and tips on health, emergencies and everyday life. Currently available in German only.",
+    "more": "Read more (German)",
+    "all": "All guides (German)"
   },
   "final": {
     "title": "Ready to stop forgetting things?",
