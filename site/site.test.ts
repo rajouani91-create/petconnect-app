@@ -324,6 +324,16 @@ describe('Ratgeber und soziale Profile', () => {
     }
   });
 
+  it('Startseite: Ratgeber im Menü und eigener Abschnitt mit den Artikeln', () => {
+    for (const l of LANGUAGES) {
+      const html = renderLanding(l.code, ASSETS_ALL);
+      const nav = html.match(/<nav class="nav"[\s\S]*?<\/nav>/)?.[0] ?? '';
+      expect(nav).toContain(`href="${GUIDES_PATH}"`);
+      expect(html).toContain('id="ratgeber"');
+      for (const g of GUIDES.slice(0, 3)) expect(html).toContain(`href="${guidePath(g.slug)}"`);
+    }
+  });
+
   it('Übersicht listet alle Artikel', () => {
     const html = renderGuideIndex(ASSETS_ALL);
     for (const g of GUIDES) expect(html).toContain(`href="${guidePath(g.slug)}"`);

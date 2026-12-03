@@ -82,7 +82,7 @@ function header(c: LandingContent, lang: SiteLanguage, mode: 'landing' | 'plain'
   ).join('');
   const links =
     mode === 'landing'
-      ? `<nav class="nav" aria-label="${esc(c.nav.features)}"><a href="#funktionen">${esc(c.nav.features)}</a><a href="#ki">${esc(c.nav.ai)}</a><a href="#praxen">${esc(c.nav.vets)}</a><a href="#faq">${esc(c.nav.faq)}</a></nav>`
+      ? `<nav class="nav" aria-label="${esc(c.nav.features)}"><a href="#funktionen">${esc(c.nav.features)}</a><a href="#ki">${esc(c.nav.ai)}</a><a href="#praxen">${esc(c.nav.vets)}</a><a href="#faq">${esc(c.nav.faq)}</a><a href="${GUIDES_PATH}"${lang.code === 'de' ? '' : ' hreflang="de"'}>${esc(c.nav.guides)}</a></nav>`
       : '';
   return `<header class="top${mode === 'landing' ? ' top--landing' : ''}"><div class="wrap top-in">
 <a class="brand" href="${home}" aria-label="${esc(c.nav.home)}"><img src="/icon.svg" width="32" height="32" alt=""><span>PetConnect24</span></a>
@@ -279,6 +279,22 @@ ${trust}
 <section id="faq" class="section section-alt"><div class="wrap narrow-col">
 <h2>${esc(c.faq.title)}</h2>
 ${faq}
+</div></section>
+
+<section id="ratgeber" class="section"><div class="wrap">
+<h2>${esc(c.guides.title)}</h2>
+<p class="lead">${esc(c.guides.text)}</p>
+<ul class="guide-cards">
+${[...GUIDES]
+  .sort((a, b) => b.published.localeCompare(a.published))
+  .slice(0, 3)
+  .map((g) => {
+    const src = assets.img[g.image];
+    return `<li class="card"><a class="guide-card" href="${guidePath(g.slug)}" lang="de">${src ? `<img src="${src}" width="${g.imageWidth}" height="${g.imageHeight}" alt="">` : ''}<strong>${esc(g.h1)}</strong><span class="muted small">${esc(g.description)}</span><span class="guide-more">${esc(c.guides.more)} →</span></a></li>`;
+  })
+  .join('\n')}
+</ul>
+<p><a href="${GUIDES_PATH}"${lang.code === 'de' ? '' : ' hreflang="de"'}>${esc(c.guides.all)}</a></p>
 </div></section>
 
 <section class="section final"><div class="wrap final-panel">

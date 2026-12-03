@@ -12,6 +12,7 @@
     "vets": "Für Praxen",
     "how": "So geht es",
     "faq": "Fragen",
+    "guides": "Ratgeber",
     "login": "Anmelden",
     "start": "Konto erstellen",
     "language": "Sprache",
@@ -205,6 +206,12 @@
         "a": "In der App unter „Mehr → Konto → Konto löschen“ oder per E-Mail über die Seite „Konto löschen“. Die Löschung erfolgt innerhalb von 30 Tagen."
       }
     ]
+  },
+  "guides": {
+    "title": "Ratgeber für Hund und Katze",
+    "text": "Checklisten und Tipps rund um Gesundheit, Notfall und Alltag.",
+    "more": "Weiterlesen",
+    "all": "Alle Ratgeber"
   },
   "final": {
     "title": "Bereit, nichts mehr zu vergessen?",
