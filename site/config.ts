@@ -12,6 +12,14 @@ export const APP_PATH = '/app/';
 export const CONTACT_EMAIL = 'info@petconnect24.com';
 export const DELETE_EMAIL = 'support@petconnect24.com';
 
+/** Profile in sozialen Netzwerken (Fußzeile und sameAs in den strukturierten Daten). Neues Profil = neue Zeile. */
+export const SOCIAL_PROFILES: { name: string; url: string }[] = [
+  { name: 'Instagram', url: 'https://www.instagram.com/petconnect24/' },
+  { name: 'TikTok', url: 'https://www.tiktok.com/@petconnect24' },
+  { name: 'Facebook', url: 'https://www.facebook.com/1410219108850417' },
+  { name: 'Threads', url: 'https://www.threads.net/@petconnect24' },
+];
+
 export interface SiteLanguage {
   code: string;
   /** Pfad der Landingpage in dieser Sprache, mit Schrägstrich am Anfang und Ende */

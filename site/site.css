@@ -151,6 +151,14 @@ details p{color:var(--muted);margin:0 0 22px;max-width:40rem}
 .legal ul,.legal ol{padding-inline-start:1.3em}.legal li{margin-bottom:.4em}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .link{color:var(--brand)}
+.foot-social{margin:0 0 1em;display:flex;flex-wrap:wrap;gap:6px 18px}.foot-social a{color:var(--fg)}
+.crumbs{margin:0 0 1em;color:var(--muted)}
+.lead-sm{font-size:1.08rem}
+.guide h2{font-size:1.4rem}
+.guide-list{padding-inline-start:1.2em}.guide-list li{margin-bottom:.7em}
+.guide-fig{margin:1.6em auto;max-width:400px}.guide-fig img{border-radius:var(--r-lg);box-shadow:0 14px 36px rgb(27 42 36/16%)}.guide-fig figcaption{text-align:center;margin-top:10px}
+.guide-tip{margin-bottom:1.4em}.guide-tip h2{margin-top:.2em;font-size:1.2rem}.guide-tip .btn{margin-top:.4em}
+.guide-index{list-style:none;padding:0}.guide-index li{padding:16px 0;border-bottom:1px solid var(--line)}
 
 /* Bewegung: ein ruhiger Auftritt beim Laden (Text, dann die beiden Handys), sanftes Einblenden beim Scrollen.
    Reines CSS, kein Skript. Wer „weniger Bewegung“ eingestellt hat, sieht alles sofort und ohne Animation. */
