@@ -1,4 +1,5 @@
 // Kleine eigene i18n-Lösung. Fehlende Schlüssel fallen auf Deutsch zurück und erzeugen eine Konsolen-Warnung.
+import { deviceTimeZone, langForTimeZone } from './region';
 import { de, type MessageKey, type Messages } from './de';
 import { en } from './en';
 import { fr } from './fr';
@@ -84,6 +85,29 @@ export function setCurrentLang(lang: Lang): void {
 /** Übersetzt in der aktuell gewählten Sprache. */
 export function t(key: MessageKey, vars?: Vars): string {
   return translate(current, key, vars);
+}
+
+/**
+ * Sprache beim ersten Öffnen (solange niemand selbst gewählt hat und kein Profil eine Sprache vorgibt):
+ * 1. Handy-/Browsersprache, wenn die App sie anbietet – außer Englisch, das oft nur Werkseinstellung ist.
+ * 2. Sonst die Landessprache aus der Zeitzone, wenn angeboten (z. B. Marokko → Französisch, Spanien → Spanisch).
+ * 3. Sonst Englisch (international verständlich, z. B. Pakistan, Nigeria, Bangladesch).
+ */
+export function detectInitialLang(
+  preferred: readonly string[] = typeof navigator === 'undefined' ? [] : navigator.languages,
+  timeZone: string | null = deviceTimeZone(),
+): Lang {
+  let browser: Lang | null = null;
+  for (const tag of preferred) {
+    const base = tag.toLowerCase().split('-')[0] ?? '';
+    const code = base === 'nb' || base === 'nn' ? 'no' : base;
+    if (isLang(code)) {
+      browser = code;
+      break;
+    }
+  }
+  if (browser && browser !== 'en') return browser;
+  return langForTimeZone(timeZone) ?? 'en';
 }
 
 /** Erste passende Sprache aus der Browser-Einstellung, sonst Deutsch. */

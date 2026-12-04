@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DICTIONARIES, LANGUAGES, detectBrowserLang, dirOf, interpolate, translate, type Lang } from './index';
+import { DICTIONARIES, LANGUAGES, detectBrowserLang, detectInitialLang, dirOf, interpolate, translate, type Lang } from './index';
+import { langForTimeZone } from './region';
 import { de, type Messages } from './de';
 
 describe('translate', () => {
@@ -79,5 +80,35 @@ describe('Hilfsfunktionen', () => {
     expect(detectBrowserLang(['nb-NO'])).toBe('no');
     expect(detectBrowserLang(['pt-BR', 'ja'])).toBe('de');
     expect(detectBrowserLang([])).toBe('de');
+  });
+});
+
+describe('Sprache beim ersten Öffnen (Handysprache und Region)', () => {
+  it('Angebotene Handysprache außer Englisch gewinnt', () => {
+    expect(detectInitialLang(['ar-MA', 'fr'], 'Africa/Casablanca')).toBe('ar');
+    expect(detectInitialLang(['de-DE'], 'Europe/Madrid')).toBe('de');
+    expect(detectInitialLang(['nb-NO'], null)).toBe('no');
+  });
+  it('Englisch oder nicht angebotene Handysprache: Landessprache aus der Zeitzone', () => {
+    expect(detectInitialLang(['en-US'], 'Africa/Casablanca')).toBe('fr');
+    expect(detectInitialLang(['en-GB'], 'Europe/Madrid')).toBe('es');
+    expect(detectInitialLang(['pt-PT'], 'Europe/Paris')).toBe('fr');
+    expect(detectInitialLang(['en-US'], 'Europe/Berlin')).toBe('de');
+    expect(detectInitialLang([], 'Europe/Istanbul')).toBe('tr');
+  });
+  it('Sonst Englisch (z. B. Pakistan, Nigeria, Bangladesch, unbekannt)', () => {
+    expect(detectInitialLang(['ur-PK'], 'Asia/Karachi')).toBe('en');
+    expect(detectInitialLang(['en-NG'], 'Africa/Lagos')).toBe('en');
+    expect(detectInitialLang(['bn'], 'Asia/Dhaka')).toBe('en');
+    expect(detectInitialLang([], null)).toBe('en');
+  });
+  it('Zeitzonen-Tabelle nennt nur angebotene Sprachen', () => {
+    const offered = new Set(LANGUAGES.map((l) => l.code));
+    for (const tz of ['Africa/Casablanca', 'Europe/Madrid', 'Europe/Berlin', 'Asia/Riyadh', 'Europe/Oslo']) {
+      const l = langForTimeZone(tz);
+      expect(l && offered.has(l)).toBe(true);
+    }
+    expect(langForTimeZone('Asia/Karachi')).toBeNull();
+    expect(langForTimeZone(undefined)).toBeNull();
   });
 });

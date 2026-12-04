@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { detectBrowserLang, dirOf, isLang, localeOf, setCurrentLang, translate, type Lang, type MessageKey, type Vars } from './index';
+import { detectInitialLang, dirOf, isLang, localeOf, setCurrentLang, translate, type Lang, type MessageKey, type Vars } from './index';
 
 const STORAGE_KEY = 'pc-lang';
 
@@ -19,7 +19,7 @@ function initialLang(): Lang {
   } catch {
     /* Speicher nicht verfügbar */
   }
-  return detectBrowserLang();
+  return detectInitialLang();
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
