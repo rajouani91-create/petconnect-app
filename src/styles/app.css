@@ -1,7 +1,10 @@
 /* PetConnect App – mobile-first. Ab 900 px: Navigation links, Inhalt mittig max. 720 px. */
 @import './breed-info.css';
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; overscroll-behavior-x: none; }
+/* Kein blaues Standard-Aufblitzen beim Antippen (Android/WebView); eigene Druck-Rückmeldung über :active */
+a, button, [role="button"], label, summary { -webkit-tap-highlight-color: transparent; }
+.chip:active, .btn:active { filter: brightness(0.94); }
 html, body { margin: 0; min-height: 100%; }
 body {
   background: var(--bg);
@@ -10,7 +13,7 @@ body {
   font-size: 1rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 img, svg { display: block; }
@@ -81,6 +84,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   color: var(--muted); text-decoration: none; font-size: 0.8125rem; font-weight: 600; text-align: center;
   overflow-wrap: anywhere; hyphens: auto;
 }
+/* Beschriftung immer einzeilig; auf schmalen Handys etwas kleiner, damit lange Wörter (z. B. „Appointments“) nicht umbrechen */
+.nav-link span { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: clamp(0.66rem, 2.9vw, 0.8125rem); letter-spacing: -0.005em; }
 .nav-link svg { width: 24px; height: 24px; }
 .nav-link.active { color: var(--brand); }
 .nav-link.active svg { stroke-width: 2.2; }
@@ -708,11 +713,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .appt-nav { display: flex; flex-wrap: wrap; gap: var(--s-3); min-height: 44px; align-items: center; }
 
 /* Druckansicht Monatsübersicht (Als PDF speichern über den Browser) */
+/* Monatsübersicht drucken: normaler Seitenfluss (der frühere visibility/absolute-Trick ergab in Chrome/Android leere Seiten) */
 @media print {
-  body:has(.mo-print) * { visibility: hidden; }
-  .mo-print, .mo-print * { visibility: visible; }
-  .mo-print { position: absolute; left: 0; top: 0; width: 100%; padding: 1rem; }
-  .no-print { display: none !important; }
+  .no-print, .ai-fab { display: none !important; }
+  .mo-print { width: 100%; }
 }
 
 /* Ankündigungs-Banner oben in der App (Auftrag 15) */
@@ -813,6 +817,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .date-block { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 56px; flex: none; padding: var(--s-1) 0; border-radius: 12px; background: var(--brand-soft); color: var(--brand); line-height: 1.1; }
 .date-block-mon { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .date-block-day { font-family: var(--f-display); font-weight: 700; font-size: 1.5rem; }
+.appt-to { white-space: nowrap; }
+.appt-row { align-items: flex-start; }
 .appt-row.is-closed .date-block { background: var(--surface-2); color: var(--muted); }
 .next-card { background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface)); }
 
@@ -884,7 +890,7 @@ ul.choose-list { list-style: none; margin: 0; padding: 0; }
 .offer-q legend { font-weight: 700; font-size: 1.05rem; padding: 0; margin-bottom: var(--s-2); }
 .oq-num { display: block; font-weight: 500; }
 .oq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
-.oq-list .switch { width: 100%; justify-content: space-between; }
+.oq-list .switch, .switch-list > .switch { width: 100%; justify-content: space-between; }
 .oq-follow { padding-inline-start: var(--s-4); border-inline-start: 3px solid var(--brand-soft); }
 .team-row .member-text { flex: 1 1 220px; min-width: 0; }
 .team-row .row-actions { flex-wrap: nowrap; align-items: center; }

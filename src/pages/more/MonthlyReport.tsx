@@ -93,7 +93,7 @@ export function MonthlyReport() {
 
       <PetSwitcher />
 
-      <div className="card-head">
+      <div className="card-head no-print">
         <button type="button" className="btn btn-ghost" aria-label={t('moPrev')} onClick={() => shift(-1)}>‹</button>
         <h2 aria-live="polite">{monthLabel}</h2>
         <button type="button" className="btn btn-ghost" aria-label={t('moNext')} onClick={() => shift(1)}>›</button>

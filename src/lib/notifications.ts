@@ -35,7 +35,7 @@ export function notifText(n: Pick<NotificationRow, 'kind' | 'ref_id' | 'slot' | 
     const m = buildMessage(job);
     return { title: m.title, body: m.body };
   } catch {
-    return { title: n.pet_name || 'PetConnect', body: n.subject ?? '' };
+    return { title: n.pet_name || 'PetConnect24', body: n.subject ?? '' };
   }
 }
 
