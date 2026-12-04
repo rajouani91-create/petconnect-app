@@ -15,6 +15,17 @@ import type { PetFormValues, RoutineFormValues } from './validate';
 import { petFormToRow } from './validate';
 import { markTaskRead } from './taskSync';
 
+
+/** Ereignis nach Änderungen an Einträgen der Tierakte (Impfungen, Gewicht, Vitalwerte, Labor, Dokumente, Medikamente), damit z. B. der Verlauf neu lädt */
+export const RECORD_CHANGED = 'pc-record-changed';
+export const recordChanged = (): void => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(RECORD_CHANGED));
+};
+const changed = <T,>(v: T): T => {
+  recordChanged();
+  return v;
+};
+
 export class ApiError extends Error {
   readonly code: string | undefined;
   constructor(err: PostgrestError | { message: string; code?: string }) {
@@ -328,15 +339,16 @@ export async function listWeights(petId: string): Promise<WeightRow[]> {
 }
 
 export async function addWeight(petId: string, measuredOn: string, kg: number): Promise<WeightRow> {
-  return check(await supabase.from('weights').insert({ pet_id: petId, measured_on: measuredOn, kg }).select('*').single());
+  return changed(check(await supabase.from('weights').insert({ pet_id: petId, measured_on: measuredOn, kg }).select('*').single()));
 }
 
 export async function updateWeight(id: string, measuredOn: string, kg: number): Promise<WeightRow> {
-  return checkChanged(await supabase.from('weights').update({ measured_on: measuredOn, kg }).eq('id', id).select('*'));
+  return changed(checkChanged(await supabase.from('weights').update({ measured_on: measuredOn, kg }).eq('id', id).select('*')));
 }
 
 export async function deleteWeight(id: string): Promise<void> {
   checkChanged(await supabase.from('weights').delete().eq('id', id).select('id'));
+  recordChanged();
 }
 
 // ---------- Tierakte: Vitalwerte (Temperatur, Herz- und Atemfrequenz; die App legt nur eigene an) ----------
@@ -358,15 +370,16 @@ export async function listAllVitals(petId: string): Promise<VitalRow[]> {
 }
 
 export async function addVital(petId: string, v: VitalInput): Promise<VitalRow> {
-  return check(await supabase.from('vital_values').insert({ pet_id: petId, ...v }).select('*').single());
+  return changed(check(await supabase.from('vital_values').insert({ pet_id: petId, ...v }).select('*').single()));
 }
 
 export async function updateVital(id: string, v: Omit<VitalInput, 'kind'>): Promise<VitalRow> {
-  return checkChanged(await supabase.from('vital_values').update(v).eq('id', id).eq('source', 'owner').select('*'));
+  return changed(checkChanged(await supabase.from('vital_values').update(v).eq('id', id).eq('source', 'owner').select('*')));
 }
 
 export async function deleteVital(id: string): Promise<void> {
   checkChanged(await supabase.from('vital_values').delete().eq('id', id).eq('source', 'owner').select('id'));
+  recordChanged();
 }
 
 // ---------- Tierakte: Impfungen ----------
@@ -383,16 +396,17 @@ export async function listVaccinations(petId: string): Promise<VaccinationRow[]>
 
 /** Die App legt nur eigene Einträge an (source = 'owner', Standard der Datenbank). */
 export async function addVaccination(petId: string, v: VaccinationInput): Promise<VaccinationRow> {
-  return check(await supabase.from('vaccinations').insert({ pet_id: petId, ...v }).select('*').single());
+  return changed(check(await supabase.from('vaccinations').insert({ pet_id: petId, ...v }).select('*').single()));
 }
 
 /** Einträge der Praxis lassen sich nicht ändern (RLS); dann Rechte-Fehler. */
 export async function updateVaccination(id: string, v: VaccinationInput): Promise<VaccinationRow> {
-  return checkChanged(await supabase.from('vaccinations').update(v).eq('id', id).eq('source', 'owner').select('*'));
+  return changed(checkChanged(await supabase.from('vaccinations').update(v).eq('id', id).eq('source', 'owner').select('*')));
 }
 
 export async function deleteVaccination(id: string): Promise<void> {
   checkChanged(await supabase.from('vaccinations').delete().eq('id', id).eq('source', 'owner').select('id'));
+  recordChanged();
 }
 
 // ---------- Tierakte: Dokumente (Bucket pet-documents, Pfad <pet_id>/<uuid>.<endung>) ----------
@@ -431,12 +445,13 @@ export async function uploadDocument(petId: string, file: Blob, mime: DocMime, m
     if (rm.error) console.error('Hochgeladene Datei konnte nach einem Fehler nicht entfernt werden');
     throw new ApiError(res.error ?? { message: 'Keine Daten erhalten' });
   }
+  recordChanged();
   return res.data;
 }
 
 /** Nachträglich änderbar: Titel, Kategorie, Datum */
 export async function updateDocument(id: string, meta: DocumentInput): Promise<DocumentRow> {
-  return checkChanged(await supabase.from('pet_documents').update(meta).eq('id', id).select('*'));
+  return changed(checkChanged(await supabase.from('pet_documents').update(meta).eq('id', id).select('*')));
 }
 
 /**
@@ -445,6 +460,7 @@ export async function updateDocument(id: string, meta: DocumentInput): Promise<D
  */
 export async function deleteDocument(doc: Pick<DocumentRow, 'id' | 'storage_path'>): Promise<void> {
   checkChanged(await supabase.from('pet_documents').delete().eq('id', doc.id).select('id'));
+  recordChanged();
   try {
     const rm = await supabase.storage.from(DOC_BUCKET).remove([doc.storage_path]);
     if (rm.error) console.error('Dokument-Datei konnte nicht gelöscht werden');
@@ -726,21 +742,22 @@ export async function listMedications(petIds: readonly string[]): Promise<Medica
 }
 
 export async function addMedication(petId: string, v: MedicationInput): Promise<MedicationRow> {
-  return check(await supabase.from('pet_medications').insert({ pet_id: petId, ...v, name: v.name ?? '', amount: v.amount ?? 0, unit: v.unit ?? 'tablet' }).select('*').single());
+  return changed(check(await supabase.from('pet_medications').insert({ pet_id: petId, ...v, name: v.name ?? '', amount: v.amount ?? 0, unit: v.unit ?? 'tablet' }).select('*').single()));
 }
 
 export async function updateMedication(id: string, v: MedicationInput): Promise<MedicationRow> {
-  return checkChanged(await supabase.from('pet_medications').update(v).eq('id', id).eq('source', 'owner').select('*'));
+  return changed(checkChanged(await supabase.from('pet_medications').update(v).eq('id', id).eq('source', 'owner').select('*')));
 }
 
 /** „Beenden“: letzter Tag der Gabe = heute */
 export async function stopMedication(id: string, today: string): Promise<MedicationRow> {
-  return checkChanged(await supabase.from('pet_medications').update({ stopped_on: today }).eq('id', id).eq('source', 'owner').select('*'));
+  return changed(checkChanged(await supabase.from('pet_medications').update({ stopped_on: today }).eq('id', id).eq('source', 'owner').select('*')));
 }
 
 /** Löscht auch die abgehakten Gaben (Fremdschlüssel mit Kaskade) */
 export async function deleteMedication(id: string): Promise<void> {
   checkChanged(await supabase.from('pet_medications').delete().eq('id', id).eq('source', 'owner').select('id'));
+  recordChanged();
 }
 
 export async function listDoses(petIds: readonly string[], day: string): Promise<DoseRow[]> {
@@ -849,6 +866,7 @@ export async function addLabValue(
     .select('*')
     .single();
   if (res.error) throw new ApiError(res.error);
+  recordChanged();
   return res.data as LabValueRow;
 }
 
@@ -859,10 +877,12 @@ export async function updateLabValue(
   const res = await sb.from('lab_values').update(data).eq('id', id).select('*');
   if (res.error) throw new ApiError(res.error);
   if (!res.data?.length) throw new ApiError({ message: 'Nicht gefunden' });
+  recordChanged();
   return res.data[0] as LabValueRow;
 }
 
 export async function deleteLabValue(id: string): Promise<void> {
   const res = await sb.from('lab_values').delete().eq('id', id).select('id');
   if (res.error) throw new ApiError(res.error);
+  recordChanged();
 }

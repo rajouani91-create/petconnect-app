@@ -139,7 +139,8 @@ export function Pet() {
         </div>
         {editable && (
           <button type="button" className="btn btn-ghost pet-hero-edit" aria-expanded={photoOpen} onClick={() => setPhotoOpen((o) => !o)}>
-            {t('photoChange')}
+            {/* Geöffnet steht „Foto ändern“ schon darunter – hier dann „Schließen“, damit es nicht zweimal dasselbe heißt */}
+            {photoOpen ? t('close') : t('photoChange')}
           </button>
         )}
       </section>

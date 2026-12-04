@@ -1,8 +1,8 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/I18nProvider';
 import { formatIsoDateShort, localeOf, type MessageKey } from '../../i18n';
-import { listAllVitals, listDocuments, listLabValues, listMedications, listVaccinations, listWeights } from '../../lib/api';
+import { RECORD_CHANGED, listAllVitals, listDocuments, listLabValues, listMedications, listVaccinations, listWeights } from '../../lib/api';
 import { formatKg } from '../../lib/record';
 import { localDate } from '../../lib/schedule';
 import { KIND_LABEL, isVitalKind } from '../../lib/vital';
@@ -35,19 +35,32 @@ export function HealthTimeline({ pet }: { pet: PetRow }) {
   const [error, setError] = useState(false);
   const [filter, setFilter] = useState<TimelineFilter>('all');
   const [shown, setShown] = useState(PAGE);
+  // Neu laden, sobald in der Tierakte etwas eingetragen, geändert oder gelöscht wird (sonst bleibt „Noch keine Einträge“ stehen)
+  const [rev, setRev] = useState(0);
+  const loadedFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    const bump = () => setRev((r) => r + 1);
+    window.addEventListener(RECORD_CHANGED, bump);
+    return () => window.removeEventListener(RECORD_CHANGED, bump);
+  }, []);
 
   useEffect(() => {
     let alive = true;
-    setEntries(null);
+    // Nur beim Wechsel des Tieres Ladeanzeige und Liste zurücksetzen; beim Nachladen bleibt die Liste stehen
+    if (loadedFor.current !== pet.id) {
+      setEntries(null);
+      setShown(PAGE);
+    }
     setError(false);
-    setShown(PAGE);
     Promise.all([listVaccinations(pet.id), listWeights(pet.id), listAllVitals(pet.id), listLabValues(pet.id), listDocuments(pet.id), listMedications([pet.id])])
       .then(([vacc, weights, vitals, labs, docs, meds]) => {
         if (!alive) return;
         const out: TimelineEntry[] = [];
         for (const v of vacc) {
-          if (!v.given_on) continue;
-          out.push({ id: `v-${v.id}`, kind: 'vaccination', date: v.given_on, at: v.created_at, title: v.name, detail: v.valid_until ? t('vcValidUntilV', { d: formatIsoDateShort(v.valid_until, lang) }) : '', target: 'vacc' });
+          // Ohne Impfdatum zählt der Tag des Eintrags, damit die Impfung im Verlauf nicht fehlt
+          const detail = v.valid_until ? t('vcValidUntilV', { d: formatIsoDateShort(v.valid_until, lang) }) : v.given_on ? '' : t('vcNoDates');
+          out.push({ id: `v-${v.id}`, kind: 'vaccination', date: v.given_on ?? localDate(new Date(v.created_at)), at: v.created_at, title: v.name, detail, target: 'vacc' });
         }
         for (const w of weights) out.push({ id: `w-${w.id}`, kind: 'weight', date: w.measured_on, at: w.created_at, title: t('recWeight'), detail: t('wkKgValue', { kg: formatKg(Number(w.kg), locale) }), target: 'weight' });
         for (const x of vitals) {
@@ -58,6 +71,7 @@ export function HealthTimeline({ pet }: { pet: PetRow }) {
         for (const d of labDays(labs)) out.push({ id: `l-${d.date}`, kind: 'lab', date: d.date, at: d.at, title: t('recLab'), detail: t('tlLabN', { n: d.count }), target: 'lab' });
         for (const d of docs) out.push({ id: `d-${d.id}`, kind: 'document', date: d.doc_date ?? localDate(new Date(d.created_at)), at: d.created_at, title: d.title, detail: '', target: 'docs' });
         for (const m of meds) out.push({ id: `m-${m.id}`, kind: 'medication', date: m.starts_on, at: m.created_at, title: m.name, detail: t('tlMedStart'), target: 'meds' });
+        loadedFor.current = pet.id;
         setEntries(sortEntries(out));
       })
       .catch((e) => {
@@ -67,7 +81,7 @@ export function HealthTimeline({ pet }: { pet: PetRow }) {
     return () => {
       alive = false;
     };
-  }, [pet.id, t, lang, locale]);
+  }, [pet.id, t, lang, locale, rev]);
 
   if (error) return <p className="notice notice-crit" role="alert">{t('errGeneric')}</p>;
   if (!entries) return <Loading />;

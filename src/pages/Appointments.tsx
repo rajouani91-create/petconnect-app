@@ -197,7 +197,7 @@ export function Appointments() {
         <div className="record-main">
           <span className="appt-when mono">
             {formatDateTime(r.starts_at, locale)}
-            {r.ends_at && ` – ${formatTimeOnly(r.ends_at, locale)}`}
+            {r.ends_at && <span className="appt-to">{`\u00a0– ${formatTimeOnly(r.ends_at, locale)}`}</span>}
           </span>
           <span className="record-title">
             {r.title}
@@ -255,8 +255,9 @@ export function Appointments() {
               <button type="button" ref={register(`edit-${r.id}`)} className="btn btn-ghost" aria-label={t('apEditL', { x: r.title })} onClick={() => { setMode({ kind: 'edit', row: r }); setStatus(''); }}>
                 {t('editBtn')}
               </button>
-              <button type="button" className="btn-icon" aria-label={t('apDelL', { x: r.title })} onClick={() => setToDelete(r)}>
-                <IconTrash size={20} />
+              <button type="button" className="btn btn-ghost btn-danger-text" aria-label={t('apDelL', { x: r.title })} onClick={() => setToDelete(r)}>
+                <IconTrash size={18} />
+                {t('deleteBtn')}
               </button>
             </>
           )}

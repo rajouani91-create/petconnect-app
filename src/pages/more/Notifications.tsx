@@ -229,7 +229,7 @@ export function Notifications({ practice = false }: { practice?: boolean }) {
         <p className="muted small">{t('pnPrivacy')}</p>
       </section>
 
-      {!practice && <section className="card stack" aria-labelledby={`${uid}-what`}>
+      {!practice && <section className="card stack switch-list" aria-labelledby={`${uid}-what`}>
         <h2 id={`${uid}-what`}>{t('pnWhat')}</h2>
         {!prefs ? (
           <Loading />
