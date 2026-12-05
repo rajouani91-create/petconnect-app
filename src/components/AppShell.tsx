@@ -7,16 +7,23 @@ import { BottomNav } from './BottomNav';
 import { IconEmergency, LogoMark } from './Icons';
 import { Loading } from './Loading';
 import { NotificationBell } from './NotificationBell';
+import { usePractice } from '../practice/PracticeProvider';
+import { ViewSwitch, chosenView } from '../practice/ViewSwitch';
 
 /** Rahmen des geschützten Bereichs: Kopfzeile mit Notfall-Button, Inhalt, Navigation. */
 export function AppShell() {
   const { t } = useI18n();
   const { loaded, error, pets } = usePets();
   const { pathname } = useLocation();
+  const { me } = usePractice();
 
   const needsFirstPet = loaded && !error && pets.length === 0;
   // Einladungen und der Support-Bereich müssen auch ohne eigenes Tier erreichbar sein (Rolle prüft die Seite selbst).
   const exempt = pathname === '/tier/neu' || pathname === '/mehr' || pathname === '/mehr/benachrichtigungen' || pathname === '/mitteilungen' || pathname === '/notfall' || pathname === '/admin' || pathname.startsWith('/einladung/');
+  // Praxismitglied ohne eigene Tiere: nach dem Anmelden direkt in die Praxis, außer die Halteransicht wurde bewusst gewählt.
+  if (needsFirstPet && !exempt && me?.kind === 'practice' && chosenView() !== 'owner') {
+    return <Navigate to="/praxis" replace />;
+  }
   if (needsFirstPet && !exempt) {
     return <Navigate to="/tier/neu" replace />;
   }
@@ -41,6 +48,7 @@ export function AppShell() {
       <BottomNav />
       <AssistantFab />
       <main id="main" className={`main${pathname === '/admin' ? ' main-wide' : ''}`} tabIndex={-1}>
+        <ViewSwitch current="owner" />
         {!loaded ? (
           <Loading />
         ) : error ? (

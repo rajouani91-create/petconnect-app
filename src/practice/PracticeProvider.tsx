@@ -47,11 +47,10 @@ export function usePractice(): PracticeValue {
   return v;
 }
 
-/** Halter-Bereich: Praxis-Konten werden in die Praxissicht geleitet. */
+/** Halter-Bereich: steht jedem Konto offen, auch Praxismitgliedern (Umschalter oben). */
 export function OwnerOnly({ children }: { children: ReactNode }) {
   const { me } = usePractice();
   if (!me) return <Loading />;
-  if (me.kind === 'practice') return <Navigate to="/praxis" replace />;
   return <>{children}</>;
 }
 
