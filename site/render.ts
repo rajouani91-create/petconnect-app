@@ -1,7 +1,7 @@
 // Erzeugt das HTML der öffentlichen Seiten (Landingpage je Sprache, Impressum, Datenschutz, Konto löschen, 404),
 // Sitemap und robots.txt. Reine Funktionen ohne Dateizugriff: scripts/build-site.mjs schreibt die Ergebnisse nach dist/.
 
-import { APP_PATH, CONTACT_EMAIL, DEFAULT_LANG, DELETE_EMAIL, LANGUAGES, ORIGIN, SOCIAL_PROFILES, type SiteLanguage } from './config';
+import { APP_PATH, CONTACT_EMAIL, DEFAULT_LANG, DELETE_EMAIL, LANGUAGES, ORIGIN, PLAY_STORE_URL, SOCIAL_PROFILES, type SiteLanguage } from './config';
 import { CONTENT, type LandingContent } from './content';
 import type { IconName } from './content/types';
 import { GUIDES, GUIDES_PATH, guidePath, type Guide } from './guides';
@@ -111,6 +111,13 @@ ${note}
 </div></footer>`;
 }
 
+/** Offizielles Google-Play-Abzeichen (unverändert, wie von Google vorgegeben). Für Englisch fehlt das Abzeichen noch → Textlink. */
+function playBadge(img: Record<string, string>, langCode: string): string {
+  const src = img['google-play-de.png'];
+  if (langCode === 'de' && src) return `<a class="play-badge" href="${PLAY_STORE_URL}" rel="noopener"><img src="${src}" width="646" height="250" alt="Jetzt bei Google Play"></a>`;
+  return `<a class="btn btn-ghost" href="${PLAY_STORE_URL}" rel="noopener">Get it on Google Play</a>`;
+}
+
 export function landingPath(code: string): string {
   return langOf(code).path;
 }
@@ -212,6 +219,7 @@ ${header(c, lang, 'landing')}
 <h1>${esc(c.hero.title)}</h1>
 <p class="lead">${esc(c.hero.sub)}</p>
 <p class="cta-row"><a class="btn btn-primary" href="${APP_PATH}registrieren">${esc(c.hero.cta)}</a><a class="btn btn-ghost" href="${APP_PATH}login">${esc(c.hero.ctaSecondary)}</a></p>
+<p class="play-row">${playBadge(assets.img, lang.code)}</p>
 <p class="muted small">${esc(c.hero.note)}</p>
 </div>
 <div class="hero-art"><div class="phone phone-back" aria-hidden="true"><img src="${img('erinnerungen')}" width="540" height="1200" alt=""></div><div class="phone phone-front"><img src="${img('heute')}" width="540" height="1200" fetchpriority="high" decoding="async" alt="${esc(c.hero.imageAlt)}"></div></div>
@@ -300,6 +308,7 @@ ${[...GUIDES]
 <h2>${esc(c.final.title)}</h2>
 <p class="lead">${esc(c.final.text)}</p>
 <p class="cta-row center"><a class="btn btn-primary" href="${APP_PATH}registrieren">${esc(c.final.cta)}</a></p>
+<p class="play-row center">${playBadge(assets.img, lang.code)}</p>
 </div></section>
 </main>
 ${footer(c, lang)}
@@ -460,7 +469,7 @@ export function renderGuide(slug: string, assets: Assets): string {
 ${g.intro.map((p) => `<p class="lead-sm">${esc(p)}</p>`).join('\n')}
 <figure class="guide-fig"><img src="${imgSrc}" width="${g.imageWidth}" height="${g.imageHeight}" alt="${esc(g.imageAlt)}"><figcaption class="muted small">${esc(g.imageCaption)}</figcaption></figure>
 ${sections}
-<aside class="callout guide-tip"><h2>${esc(g.appTip.title)}</h2><p>${esc(g.appTip.text)}</p><p><a class="btn btn-primary" href="${APP_PATH}registrieren">Konto erstellen</a></p></aside>
+<aside class="callout guide-tip"><h2>${esc(g.appTip.title)}</h2><p>${esc(g.appTip.text)}</p><p class="cta-row"><a class="btn btn-primary" href="${APP_PATH}registrieren">Konto erstellen</a>${playBadge(assets.img, 'de')}</p></aside>
 <p class="muted small">Allgemeine Hinweise ohne Anspruch auf Vollständigkeit. Sie ersetzen keine tierärztliche Beratung. Im Zweifel und im Notfall wenden Sie sich immer an Ihre Tierarztpraxis oder den tierärztlichen Notdienst.</p>
 </article>`,
   });
