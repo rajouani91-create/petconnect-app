@@ -54,7 +54,7 @@ const job = (o: Partial<Job>): Job => ({ kind: 'reminder', ref_id: 'r1', slot: '
 describe('buildMessage', () => {
   it('Hinweis der Praxis: Tier, Praxisname, kein Inhalt des Eintrags', () => {
     const m = buildMessage(job({ kind: 'practice', title: 'Praxis Ostpark', url: '/tier/1/gesundheitsakte' }));
-    expect(m).toEqual({ title: 'Bello: Neuer Eintrag der Praxis', body: 'Praxis Ostpark hat die Tierakte ergänzt. In PetConnect ansehen.', url: '/tier/1/gesundheitsakte', tag: 'practice-r1-s' });
+    expect(m).toEqual({ title: 'Bello: Neuer Eintrag der Praxis', body: 'Praxis Ostpark hat die Tierakte ergänzt. In PetConnect24 ansehen.', url: '/tier/1/gesundheitsakte', tag: 'practice-r1-s' });
   });
   it('alle Sprachen haben die Texte der Praxis mit Platzhalter', () => {
     for (const [lang, T] of Object.entries(TEXTS)) {
@@ -66,7 +66,7 @@ describe('buildMessage', () => {
   });
   it('bisherige Arten unverändert', () => {
     expect(buildMessage(job({})).body).toBe('Heute fällig');
-    expect(buildMessage(job({ kind: 'medication', title: 'Meloxicam', info: { amount: 0.5, unit: 'ml', hint: 'with_food', time: '08:00' } })).body).toBe('Medikament: 08:00 Uhr · 0,5 ml · mit Futter. Gegeben? In PetConnect abhaken.');
+    expect(buildMessage(job({ kind: 'medication', title: 'Meloxicam', info: { amount: 0.5, unit: 'ml', hint: 'with_food', time: '08:00' } })).body).toBe('Medikament: 08:00 Uhr · 0,5 ml · mit Futter. Gegeben? In PetConnect24 abhaken.');
     expect(buildMessage(job({ kind: 'appointment', title: 'Impfung', info: { time: '15:00', location: 'Praxis' } })).body).toBe('In 1 Stunde: 15:00 Uhr · Praxis');
     expect(buildMessage(job({ kind: 'routine', info: { rkind: 'walk', time: '07:00' } })).title).toBe('Bello: Gassirunde');
     expect(buildMessage(job({ language: 'xx' })).body).toBe('Heute fällig');
@@ -99,7 +99,7 @@ describe('buildMessage', () => {
   });
   it('Anfragen: Praxis ohne Nachrichtentext, Notfall hervorgehoben, Antwort an Halter:in', () => {
     const n = buildMessage(job({ kind: 'inquiry', title: 'Ole', url: '/praxis/anfragen', info: { event: 'new', urgency: 'soon' } }));
-    expect(n).toMatchObject({ title: 'Neue Anfrage', body: 'Ole · Bello. In PetConnect ansehen.' });
+    expect(n).toMatchObject({ title: 'Neue Anfrage', body: 'Ole · Bello. In PetConnect24 ansehen.' });
     expect(buildMessage(job({ kind: 'inquiry', title: 'Ole', info: { event: 'new', urgency: 'emergency' } })).title).toBe('Notfall-Anfrage');
     expect(buildMessage(job({ kind: 'inquiry', title: 'Praxis Ostpark', info: { event: 'answered' } }))).toMatchObject({ title: 'Bello: Antwort der Praxis', body: 'Praxis Ostpark hat auf Ihre Anfrage geantwortet.' });
     for (const [lang, T] of Object.entries(TEXTS)) {

@@ -97,7 +97,7 @@ export function buildMessage(j: Job): { title: string; body: string; url: string
   }
   if (j.kind !== 'appointment') {
     /* unbekannte Art (neuere Datenbank als Funktion): neutrale Meldung statt eines falschen Textes */
-    return { title: j.pet || 'PetConnect', body: j.title ?? '', url: j.url, tag };
+    return { title: j.pet || 'PetConnect24', body: j.title ?? '', url: j.url, tag };
   }
   return {
     title: `${j.pet}: ${j.title}`,
