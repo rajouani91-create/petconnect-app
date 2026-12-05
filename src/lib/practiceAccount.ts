@@ -251,6 +251,8 @@ export function practiceErrorKey(code: string | undefined | null): MessageKey {
       return 'pe_inviteExists';
     case 'account_exists':
       return 'pe_accountExists';
+    case 'member_elsewhere':
+      return 'pe_memberElsewhere';
     case 'already_confirmed':
       return 'pe_alreadyConfirmed';
     case 'last_lead':
@@ -334,9 +336,9 @@ export async function openInvites(): Promise<OpenInvite[]> {
 }
 
 /** Liest den Fehlercode aus der Antwort der Edge Function (z. B. {"error":"invite_exists"}). */
-async function invokeInvite(body: Record<string, string>): Promise<void> {
-  const { error } = await supabase.functions.invoke('practice-invite', { body });
-  if (!error) return;
+async function invokeInvite(body: Record<string, string>): Promise<{ existing: boolean }> {
+  const { data, error } = await supabase.functions.invoke('practice-invite', { body });
+  if (!error) return { existing: (data as { existing?: unknown } | null)?.existing === true };
   let code: string | null = null;
   try {
     const ctx = (error as { context?: Response }).context;

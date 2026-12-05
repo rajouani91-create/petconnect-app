@@ -1,6 +1,9 @@
 /* Logik der Edge Function „practice-invite“: Praxisleitung lädt Mitarbeitende ein, sendet erneut oder zieht zurück.
    Rechte prüft die Datenbank (Funktionen practice_*_invite, nur Praxisleitung). Diese Datei verbindet das mit dem
-   Einladungsversand von Supabase Auth. Netzwerk kommt von außen (deps), damit alles ohne Server testbar ist. */
+   Einladungsversand von Supabase Auth. Hat die Adresse schon ein bestätigtes Konto, geht stattdessen eine Mail
+   „Anmelden und annehmen“ raus (Brevo); die Einladung erscheint dann in der App. Netzwerk kommt von außen (deps), damit alles ohne Server testbar ist. */
+
+import { buildExistingMail, pickLang, type Mail } from './mail.ts';
 
 export type Action = 'invite' | 'resend' | 'revoke';
 export const LANGS = ['de', 'en', 'fr', 'es', 'nl', 'no', 'sv', 'da', 'tr', 'ru', 'ar'] as const;
@@ -23,6 +26,10 @@ export interface AdminApi {
 export interface Deps {
   userDb(token: string): Promise<UserDb | null>;
   admin: AdminApi;
+  /** Mail über Brevo (für Personen mit bestehendem Konto). Wirft bei Fehlern. */
+  sendMail(to: string, mail: Mail): Promise<void>;
+  /** Anmeldeseite der App, z. B. https://petconnect24.com/app/ */
+  loginUrl: string;
   allowedOrigins: string[];
   redirectTo: string;
   log(entry: Record<string, unknown>): void;
@@ -86,8 +93,18 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const action = body.action as Action;
   const lang = typeof body.language === 'string' && (LANGS as readonly string[]).includes(body.language) ? body.language : 'de';
 
-  const send = async (row: InviteRow) =>
-    deps.admin.inviteUser(row.email, { account_type: 'practice', display_name: row.name, language: lang, practice_name: row.practice_name }, deps.redirectTo);
+  /** Einladung zustellen: neue Adresse → Auth-Einladung; bestehendes Konto → Mail „Anmelden und annehmen“. */
+  const send = async (row: InviteRow): Promise<{ ok: boolean; existing: boolean }> => {
+    const r = await deps.admin.inviteUser(row.email, { account_type: 'practice', display_name: row.name, language: lang, practice_name: row.practice_name }, deps.redirectTo);
+    if (!r.error) return { ok: true, existing: false };
+    if (!isExistingAccount(r.error)) return { ok: false, existing: false };
+    try {
+      await deps.sendMail(row.email, buildExistingMail({ lang: pickLang(lang), practice: row.practice_name, name: row.name, link: deps.loginUrl }));
+      return { ok: true, existing: true };
+    } catch {
+      return { ok: false, existing: true };
+    }
+  };
 
   if (action === 'invite') {
     const email = typeof body.email === 'string' ? body.email : '';
@@ -97,13 +114,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const { data, error } = await db.createInvite(email, name, role);
     if (error || !data) return fail(error?.code === '42501' ? 403 : 400, error ? dbCode(error) : 'db_error');
     const sent = await send(data);
-    if (sent.error) {
+    if (!sent.ok) {
       // Einladung ohne Mail nicht offen stehen lassen
       await db.revokeInvite(data.invite_id);
-      return fail(isExistingAccount(sent.error) ? 409 : 502, isExistingAccount(sent.error) ? 'account_exists' : 'mail_failed');
+      return fail(502, 'mail_failed');
     }
-    deps.log({ event: 'practice-invite', status: 200, action });
-    return reply(200, { ok: true, invite_id: data.invite_id });
+    deps.log({ event: 'practice-invite', status: 200, action, existing: sent.existing });
+    return reply(200, { ok: true, invite_id: data.invite_id, existing: sent.existing });
   }
 
   const id = typeof body.id === 'string' && UUID.test(body.id) ? body.id : '';
@@ -113,10 +130,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const { data, error } = await db.resendInvite(id);
     if (error || !data) return fail(error?.code === '42501' ? 403 : 400, error ? dbCode(error) : 'db_error');
     const sent = await send(data);
-    // Bereits bestätigt, aber noch nicht angenommen: Die Person meldet sich an (oder setzt das Passwort zurück).
-    if (sent.error) return fail(isExistingAccount(sent.error) ? 409 : 502, isExistingAccount(sent.error) ? 'already_confirmed' : 'mail_failed');
-    deps.log({ event: 'practice-invite', status: 200, action });
-    return reply(200, { ok: true });
+    if (!sent.ok) return fail(502, 'mail_failed');
+    deps.log({ event: 'practice-invite', status: 200, action, existing: sent.existing });
+    return reply(200, { ok: true, existing: sent.existing });
   }
 
   if (action === 'revoke') {
