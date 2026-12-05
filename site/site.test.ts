@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { APP_BASE } from '../src/lib/appUrl';
-import { APP_PATH, DEFAULT_LANG, LANGUAGES, ORIGIN, SOCIAL_PROFILES } from './config';
+import { APP_PATH, DEFAULT_LANG, LANGUAGES, ORIGIN, SOCIAL_PROFILES, PLAY_STORE_URL } from './config';
 import { GUIDES, GUIDES_PATH, guidePath } from './guides';
 import { CONTENT } from './content';
 import { LEGAL_PATHS, generatedHeaders, generatedRedirects, render404, renderDeleteAccount, renderGuide, renderGuideIndex, renderLanding, renderLegal, renderRobots, renderSitemap, sitemapPaths, type Assets } from './render';
@@ -118,8 +118,8 @@ describe('Landingpage ohne JavaScript', () => {
         expect(i).toMatch(/ width="\d+"/);
       }
       const body = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
-      // Ausnahme: bewusste Links auf die eigenen Profile in sozialen Netzwerken (keine eingebundenen Inhalte)
-      const social = new Set(SOCIAL_PROFILES.map((p) => `href="${p.url}"`));
+      // Ausnahme: bewusste Links auf die eigenen Profile in sozialen Netzwerken und den Play-Store-Eintrag (keine eingebundenen Inhalte)
+      const social = new Set([...SOCIAL_PROFILES.map((p) => `href="${p.url}"`), `href="${PLAY_STORE_URL}"`]);
       const external = (body.match(/(?:href|src)="(https?:\/\/[^"]+)"/g) ?? []).filter((x) => !x.includes(ORIGIN) && !social.has(x));
       expect(external).toEqual([]);
       expect(body).not.toMatch(/src="https?:\/\//);
@@ -361,5 +361,13 @@ describe('Ratgeber und soziale Profile', () => {
       expect(html).toContain('"sameAs"');
     }
     expect(SOCIAL_PROFILES.every((p) => p.url.startsWith('https://'))).toBe(true);
+  });
+});
+
+describe('Google-Play-Abzeichen', () => {
+  it('Startseite (de) verlinkt den Play-Store-Eintrag mit dem offiziellen Abzeichen', () => {
+    const html = renderLanding('de', { ...ASSETS, img: { ...ASSETS.img, 'google-play-de.png': '/site/img/google-play-de.x.png' } });
+    expect(html).toContain(`href="${PLAY_STORE_URL}"`);
+    expect(html).toMatch(/<img src="[^"]*google-play-de[^"]*" width="646" height="250" alt="Jetzt bei Google Play">/);
   });
 });

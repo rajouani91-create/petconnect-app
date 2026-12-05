@@ -13,6 +13,9 @@ export const CONTACT_EMAIL = 'info@petconnect24.com';
 export const DELETE_EMAIL = 'support@petconnect24.com';
 
 /** Profile in sozialen Netzwerken (Fußzeile und sameAs in den strukturierten Daten). Neues Profil = neue Zeile. */
+/** Öffentlicher Eintrag im Google Play Store */
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.petconnect24.app';
+
 export const SOCIAL_PROFILES: { name: string; url: string }[] = [
   { name: 'Instagram', url: 'https://www.instagram.com/petconnect24/' },
   { name: 'TikTok', url: 'https://www.tiktok.com/@petconnect24' },

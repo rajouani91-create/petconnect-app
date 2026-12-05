@@ -58,6 +58,7 @@ a.lang:hover{color:var(--fg);background:var(--surface-2)}
 .btn-primary{background:var(--brand);color:var(--on-brand)}.btn-primary:hover{filter:brightness(1.08)}
 .btn-ghost{border-color:var(--brand);color:var(--brand);background:transparent}.btn-ghost:hover{background:var(--brand-soft)}
 .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin:1.6em 0 1em}
+.play-row{margin:.2em 0 1em}.play-row.center{text-align:center}.play-badge{display:inline-block;line-height:0;border-radius:10px}.play-badge img{height:56px;width:auto}.cta-row .play-badge img{height:48px}.play-badge:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 
 /* Held: dunkelgrüne Fläche, zwei echte App-Aufnahmen ragen von unten herein */
 .hero{position:relative;overflow:hidden;color:var(--on-deep);background:radial-gradient(1000px 520px at 88% -10%,var(--deep-2),transparent 70%),var(--deep)}
