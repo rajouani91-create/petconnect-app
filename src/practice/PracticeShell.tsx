@@ -8,6 +8,7 @@ import { openCount, practiceInquiries } from '../lib/inquiries';
 import { practiceInvoices, viewStatus } from '../lib/billing';
 import { zonedNow } from '../lib/time';
 import { usePractice } from './PracticeProvider';
+import { ViewSwitch } from './ViewSwitch';
 import { NotificationBell } from '../components/NotificationBell';
 
 /** Rahmen der Praxissicht (Seitenleiste wie im Prototyp). Ohne Praxis geht es zur Einrichtung bzw. zur Einladung. */
@@ -94,6 +95,7 @@ export function PracticeShell() {
         </ul>
       </nav>
       <main id="main" className="main main-wide" tabIndex={-1}>
+        <ViewSwitch current="practice" />
         <Outlet />
       </main>
     </div>
