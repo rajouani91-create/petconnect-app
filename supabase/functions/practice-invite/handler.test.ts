@@ -3,7 +3,7 @@ import { dbCode, handle, type AdminApi, type Deps, type UserDb } from './handler
 
 const row = { invite_id: '11111111-1111-4111-8111-111111111111', email: 'vet@x.de', name: 'Dr. Vet', role: 'vet', practice_name: 'Praxis Ost' };
 
-function setup(over: { db?: Partial<UserDb>; admin?: Partial<AdminApi>; noUser?: boolean } = {}) {
+function setup(over: { db?: Partial<UserDb>; admin?: Partial<AdminApi>; noUser?: boolean; sendMail?: Deps['sendMail'] } = {}) {
   const db: UserDb = {
     createInvite: vi.fn(async () => ({ data: row, error: null })),
     resendInvite: vi.fn(async () => ({ data: row, error: null })),
@@ -16,8 +16,9 @@ function setup(over: { db?: Partial<UserDb>; admin?: Partial<AdminApi>; noUser?:
     deleteUser: vi.fn(async () => {}),
     ...over.admin,
   };
-  const deps: Deps = { userDb: async () => (over.noUser ? null : db), admin, allowedOrigins: ['https://petconnect24.com'], redirectTo: 'https://petconnect24.com/app/praxis/einladung', log: () => {} };
-  return { db, admin, deps };
+  const sendMail = vi.fn(over.sendMail ?? (async () => {}));
+  const deps: Deps = { userDb: async () => (over.noUser ? null : db), admin, sendMail, loginUrl: 'https://petconnect24.com/app/', allowedOrigins: ['https://petconnect24.com'], redirectTo: 'https://petconnect24.com/app/praxis/einladung', log: () => {} };
+  return { db, admin, deps, sendMail };
 }
 const req = (body: unknown, headers: Record<string, string> = { authorization: 'Bearer t', origin: 'https://petconnect24.com' }) =>
   new Request('https://x/functions/v1/practice-invite', { method: 'POST', headers, body: JSON.stringify(body) });
@@ -65,11 +66,34 @@ describe('practice-invite', () => {
     expect(db.revokeInvite).toHaveBeenCalledWith(row.invite_id);
   });
 
-  it('erneut senden: bestätigtes Konto meldet already_confirmed', async () => {
-    const { deps } = setup({ admin: { inviteUser: vi.fn(async () => ({ error: { code: 'email_exists', message: 'x' } })) } });
+  const exists = { inviteUser: vi.fn(async () => ({ error: { code: 'email_exists', message: 'x' } })) };
+
+  it('bestehendes Konto: Mail „Anmelden und annehmen“ statt Auth-Einladung, Einladung bleibt offen', async () => {
+    const { deps, db, sendMail } = setup({ admin: exists });
+    const res = await handle(req({ action: 'invite', email: 'vet@x.de', name: 'Dr. Vet', role: 'vet', language: 'en' }), deps);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, invite_id: row.invite_id, existing: true });
+    expect(db.revokeInvite).not.toHaveBeenCalled();
+    const [to, mail] = sendMail.mock.calls[0]!;
+    expect(to).toBe('vet@x.de');
+    expect(mail.subject).toBe('Praxis Ost invites you to join their team');
+    expect(mail.html).toContain('https://petconnect24.com/app/');
+    expect(mail.text).toContain('Dr. Vet');
+  });
+
+  it('bestehendes Konto, Brevo scheitert: Einladung wird zurückgezogen, 502', async () => {
+    const { deps, db } = setup({ admin: exists, sendMail: async () => { throw new Error('brevo'); } });
+    const res = await handle(req({ action: 'invite', email: 'vet@x.de', name: 'V', role: 'vet' }), deps);
+    expect(res.status).toBe(502);
+    expect(db.revokeInvite).toHaveBeenCalledWith(row.invite_id);
+  });
+
+  it('erneut senden an bestehendes Konto schickt die Anmelde-Mail', async () => {
+    const { deps, sendMail } = setup({ admin: exists });
     const res = await handle(req({ action: 'resend', id: row.invite_id }), deps);
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: 'already_confirmed' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, existing: true });
+    expect(sendMail.mock.calls[0]![1].subject).toBe('Praxis Ost lädt Sie ins Praxisteam ein');
     expect((await handle(req({ action: 'resend', id: 'kein-uuid' }), setup().deps)).status).toBe(400);
   });
 

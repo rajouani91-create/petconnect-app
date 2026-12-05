@@ -9,6 +9,7 @@ import { Loading } from './Loading';
 import { NotificationBell } from './NotificationBell';
 import { usePractice } from '../practice/PracticeProvider';
 import { ViewSwitch, chosenView } from '../practice/ViewSwitch';
+import { StaffInviteBanner } from '../practice/StaffInviteBanner';
 
 /** Rahmen des geschützten Bereichs: Kopfzeile mit Notfall-Button, Inhalt, Navigation. */
 export function AppShell() {
@@ -49,6 +50,7 @@ export function AppShell() {
       <AssistantFab />
       <main id="main" className={`main${pathname === '/admin' ? ' main-wide' : ''}`} tabIndex={-1}>
         <ViewSwitch current="owner" />
+        <StaffInviteBanner />
         {!loaded ? (
           <Loading />
         ) : error ? (

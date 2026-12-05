@@ -42,12 +42,12 @@ export function PracticeTeam() {
     void load();
   }, [load]);
 
-  async function run(fn: () => Promise<void>, ok: string) {
+  async function run(fn: () => Promise<unknown>, ok: string | ((r: unknown) => string)) {
     setBusy(true);
     setMsg(null);
     try {
-      await fn();
-      setMsg({ ok: true, text: ok });
+      const r = await fn();
+      setMsg({ ok: true, text: typeof ok === 'function' ? ok(r) : ok });
       await load();
       return true;
     } catch (e) {
@@ -65,7 +65,9 @@ export function PracticeTeam() {
     setNameErr(nErr);
     setEmailErr(eErr);
     if (nErr || eErr) return;
-    if (await run(() => inviteStaff(email, name, role, lang), t('pt_invited', { email: email.trim() }))) {
+    const to = email.trim();
+    const okText = (r: unknown) => t((r as { existing?: boolean } | undefined)?.existing ? 'pt_invitedExisting' : 'pt_invited', { email: to });
+    if (await run(() => inviteStaff(email, name, role, lang), okText)) {
       setName('');
       setEmail('');
     }
