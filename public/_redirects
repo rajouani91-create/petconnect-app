@@ -10,6 +10,7 @@
 /login                /app/login                  302
 /registrieren         /app/registrieren           302
 /passwort-neu         /app/passwort-neu           302
+/abmelden             /app/abmelden               302
 /betreuung/*          /app/betreuung/:splat       302
 /einladung/*          /app/einladung/:splat       302
 /termine              /app/termine                302

@@ -37,6 +37,7 @@ import { Inquiries } from './pages/more/Inquiries';
 import { InvoiceDetail, Invoices } from './pages/more/Invoices';
 import { Account } from './pages/more/Account';
 import { Imprint, Privacy } from './pages/Legal';
+import { Unsubscribe } from './pages/Unsubscribe';
 import DeleteAccount from './pages/DeleteAccount';
 import { UpdateBanner } from './components/UpdateBanner';
 import { Admin } from './pages/admin/Admin';
@@ -77,6 +78,7 @@ export function App() {
             <Route path="/betreuung/:token" element={<SitterPublic />} />
             {/* Öffentlich: Pflichtangaben (Play Store) */}
             <Route path="/datenschutz" element={<Privacy />} />
+            <Route path="/abmelden" element={<Unsubscribe />} />
             <Route path="/impressum" element={<Imprint />} />
             <Route path="/konto-loeschen" element={<DeleteAccount />} />
             {/* Praxissicht (Etappe P1): Einladung annehmen (eigene Sitzungsprüfung), Einrichtung, Profil und Team */}
