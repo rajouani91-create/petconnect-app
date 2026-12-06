@@ -1068,6 +1068,16 @@ ul.choose-list { list-style: none; margin: 0; padding: 0; }
 .bl-pick-row.is-off { opacity: 0.55; cursor: not-allowed; }
 .bl-pick-row input { width: 20px; height: 20px; }
 .bl-later ul { margin: 0; padding-inline-start: 1.2rem; }
+/* Zahlungserinnerung */
+.bl-reminded { color: var(--warn-ink); }
+.bl-remind-preview { background: var(--surface-2); border-radius: var(--r); padding: var(--s-3); display: grid; gap: var(--s-1); }
+.bl-remind-preview p { margin: 0; }
+.bl-remind-push { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s-2) var(--s-3); box-shadow: var(--shadow); overflow-wrap: anywhere; }
+.bl-reminders { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.bl-reminders li { border-inline-start: 3px solid var(--warn-ink); padding-inline-start: var(--s-3); }
+.bl-reminders .iq-msg { margin: var(--s-1) 0 0; }
+.bl-own-reminder { border-inline-start: 4px solid var(--warn-ink); }
+.bl-own-reminder p { margin: 0; }
 .inv-doc { display: flex; flex-direction: column; gap: var(--s-4); }
 .inv-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-4); align-items: flex-start; }
 .inv-issuer, .inv-to { display: flex; flex-direction: column; gap: 2px; }

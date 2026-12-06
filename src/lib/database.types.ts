@@ -1403,6 +1403,10 @@ export type Database = {
         Args: { p_id: string }
         Returns: undefined
       }
+      practice_invoice_remind: {
+        Args: { p_id: string; p_pay_by: string; p_note?: string | null }
+        Returns: Json
+      }
       practice_invoice_cancel: {
         Args: { p_id: string; p_reason: string }
         Returns: string

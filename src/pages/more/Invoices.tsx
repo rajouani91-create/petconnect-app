@@ -148,12 +148,26 @@ export function InvoiceDetail() {
       {err ? <p className="notice notice-crit" role="alert">{t('scErrGone')}</p> : !inv ? <Loading /> : (
         <>
           <div className="row-actions no-print"><button type="button" className="btn btn-primary" onClick={() => window.print()}>{t('blPrint')}</button></div>
+          {inv.status === 'open' && inv.reminders?.[0] && <ReminderNotice inv={inv} />}
           <InvoiceDocument inv={inv} />
           {inv.kind === 'invoice' && (inv.status === 'open' || inv.status === 'paid') && inv.pet_id && inv.number && <ClaimCard inv={inv} />}
           <p className="small muted no-print">{t('blOwnSync')}</p>
         </>
       )}
     </div>
+  );
+}
+
+/** Letzte Zahlungserinnerung der Praxis: Datum, neue Frist, Nachricht */
+function ReminderNotice({ inv }: { inv: Invoice }) {
+  const { t, lang } = useI18n();
+  const r = inv.reminders![0]!;
+  return (
+    <section className="card stack bl-own-reminder no-print" role="note">
+      <h2 className="h-sub">{t('blOwnReminder', { d: formatIsoDate(zonedNow(new Date(r.sent_at)).date, lang) })}</h2>
+      <p>{t('blOwnReminderPay', { a: money(Number(inv.gross), inv.currency, localeOf(lang)), p: formatIsoDate(r.pay_by, lang) })}</p>
+      {r.note && <><p className="small muted">{t('blOwnReminderNote')}</p><p className="iq-msg">{r.note}</p></>}
+    </section>
   );
 }
 
