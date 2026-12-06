@@ -24,7 +24,10 @@ export interface InvoiceRow {
   recipient_name: string | null; treatment_date: string; invoice_date: string | null; due_date: string | null; paid_on: string | null;
   pay_method: PayMethod | null; gross: number; currency: string; first_item: string | null; item_count: number;
   cancels_number: string | null; cancelled_by_number: string | null; has_owner: boolean; created_at: string; appointment_id?: string | null;
+  /** Zahlungserinnerungen (ab Migration invoice_reminders; ältere Datenbank: fehlt) */
+  reminder_count?: number; last_reminded_at?: string | null; reachable?: boolean;
 }
+export interface InvoiceReminder { id: string; sent_at: string; pay_by: string; note: string | null; sent_by_name?: string | null; recipients?: number }
 export interface InvoiceItem {
   id?: string; pos?: number; catalog_item_id: string | null; code: string | null; name: string; qty: number; factor: number;
   factor_min: number; factor_max: number; unit_price: number; tax_rate: number; net: number; free: boolean;
@@ -42,6 +45,7 @@ export interface Invoice {
   cancels_number: string | null; cancelled_by_number: string | null; cancel_reason: string | null;
   paid_on: string | null; pay_method: PayMethod | null; paid_by_name?: string | null;
   finalized_at: string | null; finalized_by_name: string | null; created_by_name?: string | null; items: InvoiceItem[];
+  reminders?: InvoiceReminder[]; reachable?: boolean;
 }
 export interface OwnerInvoiceRow {
   id: string; kind: 'invoice' | 'cancellation'; status: InvoiceStatus; number: string; practice_name: string; pet_id: string | null; pet_label: string;
@@ -73,6 +77,23 @@ export function matchesFilter(r: InvoiceRow, f: InvoiceFilter, today: string): b
   if (f === 'all') return true;
   if (f === 'open') return v === 'open' || v === 'overdue';
   return v === f;
+}
+
+/** Kalendertag (JJJJ-MM-TT) plus n Tage */
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+/** Tage von a bis b (Kalendertage) */
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+export const REMIND_GAP_MS = 20 * 3600 * 1000;
+/** Darf jetzt erinnert werden? Offen, Empfänger:in erreichbar, letzte Erinnerung älter als 20 Stunden */
+export function canRemind(r: { status: InvoiceStatus; kind: string; reachable?: boolean; last_reminded_at?: string | null }, now: Date): 'ok' | 'no_account' | 'too_soon' | 'no' {
+  if (r.kind !== 'invoice' || r.status !== 'open') return 'no';
+  if (r.reachable === false) return 'no_account';
+  if (r.last_reminded_at && now.getTime() - Date.parse(r.last_reminded_at) < REMIND_GAP_MS) return 'too_soon';
+  return 'ok';
 }
 
 export function money(amount: number, currency: string, locale: string): string {
@@ -191,6 +212,7 @@ const ERROR_KEYS: Record<string, MessageKey> = {
   recipient_required: 'blErrRecipient', tax_id_required: 'blErrTaxId', address_required: 'blErrAddress', date_invalid: 'blErrDate',
   catalog_missing: 'blErrNoCatalog', catalog_empty: 'blErrCatalogEmpty', catalog_row_invalid: 'blErrCatalogRow', iban_invalid: 'blErrIban',
   days_invalid: 'blErrDays', reason_required: 'blErrReason', address_invalid: 'blErrOwnerAddress', status_invalid: 'scErrGone',
+  reminder_too_soon: 'blErrRemindSoon', no_recipient: 'blRemindNoAccount', note_too_long: 'blErrNote',
   invoice_exists: 'blErrInvoiceExists', appointment_not_found: 'blErrAppointment', name_invalid: 'blErrPkgName', too_many_requests: 'blErrPkgMany',
 };
 const CODES = Object.keys(ERROR_KEYS).sort((a, b) => b.length - a.length);
@@ -263,6 +285,12 @@ export async function payInvoice(id: string, date: string, method: PayMethod): P
 export async function unpayInvoice(id: string): Promise<void> {
   const { error } = await supabase.rpc('practice_invoice_unpay', { p_id: id });
   if (error) throw error;
+}
+/** Zahlungserinnerung an die Halter:in (Push + Eintrag in Mitteilungen). Frist: morgen bis 60 Tage. */
+export async function remindInvoice(id: string, payBy: string, note: string): Promise<{ id: string; recipients: number; count: number }> {
+  const { data, error } = await supabase.rpc('practice_invoice_remind', { p_id: id, p_pay_by: payBy, p_note: note.trim() || null });
+  if (error) throw error;
+  return data as unknown as { id: string; recipients: number; count: number };
 }
 export async function cancelInvoice(id: string, reason: string): Promise<string> {
   const { data, error } = await supabase.rpc('practice_invoice_cancel', { p_id: id, p_reason: reason.trim() });

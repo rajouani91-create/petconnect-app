@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampFactor, kpis, lineNet, matchesFilter, missingForFinalize, samplePayload, totals, validOn, viewStatus, type InvoiceRow } from './billing';
+import { addDays, canRemind, clampFactor, daysBetween, kpis, lineNet, matchesFilter, missingForFinalize, samplePayload, totals, validOn, viewStatus, type InvoiceRow } from './billing';
 
 const row = (o: Partial<InvoiceRow>): InvoiceRow => ({
   id: 'x', kind: 'invoice', status: 'open', number: 'RE-1', pet_id: null, pet_label: 'Bello', recipient_name: null, treatment_date: '2026-11-01',
@@ -37,5 +37,24 @@ describe('billing', () => {
     expect(s.items).toHaveLength(15);
     expect(s.items.find((x) => x.code === 'G15')?.tax_rate).toBe(7);
     expect(samplePayload('UK').currency).toBe('GBP');
+  });
+});
+
+describe('Zahlungserinnerung', () => {
+  it('addDays und daysBetween über Monats- und Jahresgrenzen', () => {
+    expect(addDays('2026-12-06', 7)).toBe('2026-12-13');
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(addDays('2026-03-28', 2)).toBe('2026-03-30');
+    expect(daysBetween('2026-12-01', '2026-12-06')).toBe(5);
+    expect(daysBetween('2026-12-06', '2026-12-01')).toBe(-5);
+  });
+  it('canRemind: nur offene Rechnungen, Konto nötig, 20 Stunden Abstand', () => {
+    const now = new Date('2026-12-06T15:00:00Z');
+    expect(canRemind(row({}), now)).toBe('ok');
+    expect(canRemind(row({ status: 'paid' }), now)).toBe('no');
+    expect(canRemind(row({ kind: 'cancellation', status: 'final' }), now)).toBe('no');
+    expect(canRemind(row({ reachable: false }), now)).toBe('no_account');
+    expect(canRemind(row({ last_reminded_at: '2026-12-06T08:00:00Z' }), now)).toBe('too_soon');
+    expect(canRemind(row({ last_reminded_at: '2026-12-05T18:00:00Z' }), now)).toBe('ok');
   });
 });

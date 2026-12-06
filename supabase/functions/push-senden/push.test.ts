@@ -116,12 +116,19 @@ describe('buildMessage', () => {
     expect(m.body).toMatch(/^Praxis Ostpark: Rechnung RE-2026-00001 über 176,51\s€, fällig am 26\. November 2026\.$/);
     expect(buildMessage(job({ kind: 'invoice', title: 'P', info: { event: 'cancellation', number: 'X', gross: -10, currency: 'EUR' } })).body).toMatch(/^P: Stornorechnung X über 10,00\s€\.$/);
     for (const [lang, T] of Object.entries(TEXTS)) {
-      for (const ev of ['invoice', 'cancellation']) {
+      for (const ev of ['invoice', 'cancellation', 'reminder']) {
         expect(T.inv[ev], `${lang} ${ev}`).toHaveLength(2);
         const x = buildMessage(job({ kind: 'invoice', title: 'P', language: lang, info: { event: ev, number: 'N', gross: 5, currency: 'EUR', due_on: '2026-11-26' } }));
         expect(x.title + x.body, lang).not.toMatch(/\{(p|no|a|d)\}/);
       }
     }
+  });
+  it('Zahlungserinnerung: Praxis, Nummer, Betrag, neue Frist', () => {
+    const m = buildMessage(job({ kind: 'invoice', title: 'Praxis Ostpark', url: '/mehr/rechnungen', info: { event: 'reminder', number: 'RE-2026-00006', gross: 114.7, currency: 'EUR', due_on: '2026-12-13' } }));
+    expect(m.title).toBe('Bello: Zahlungserinnerung');
+    expect(m.body).toMatch(/^Praxis Ostpark erinnert an Rechnung RE-2026-00006 über 114,70\s€\. Bitte bis 13\. Dezember 2026 bezahlen\.$/);
+    const en = buildMessage(job({ kind: 'invoice', title: 'P', language: 'en', info: { event: 'reminder', number: 'N', gross: 5, currency: 'EUR', due_on: '2026-12-13' } }));
+    expect(en.title).toBe('Bello: Payment reminder');
   });
   it('unbekannte Art: neutrale Meldung', () => {
     expect(buildMessage(job({ kind: 'neu' as Job['kind'], title: 'Etwas' }))).toMatchObject({ title: 'Bello', body: 'Etwas' });

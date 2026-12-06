@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n/I18nProvider';
-import { localeOf, type MessageKey } from '../i18n';
+import { formatIsoDate, localeOf, type MessageKey } from '../i18n';
 import { Dialog } from '../components/Dialog';
 import { Field } from '../components/Field';
 import { IconBack } from '../components/Icons';
@@ -11,10 +11,10 @@ import { zonedNow } from '../lib/time';
 import { practicePatients, type PatientRow } from '../lib/practiceAccess';
 import {
   STATUS_LABEL, STATUS_TONE, billingErrorKey, cancelInvoice, clampFactor, createInvoice, discardInvoice, finalizeInvoice, lineNet, missingForFinalize,
-  money, payInvoice, practiceBilling, practiceInvoice, publishCatalog, saveInvoice, totals, unpayInvoice, validOn, viewStatus,
+  money, payInvoice, practiceBilling, practiceInvoice, publishCatalog, remindInvoice, saveInvoice, totals, unpayInvoice, validOn, viewStatus,
   type BillingData, type DraftPayload, type Invoice, type InvoiceItem,
 } from '../lib/billing';
-import { PayDialog } from './PracticeBilling';
+import { PayDialog, RemindDialog } from './PracticeBilling';
 
 const back = (t: (k: MessageKey) => string) => <Link to="/praxis/abrechnung" className="back-link no-print"><IconBack size={20} />{t('blTitle')}</Link>;
 
@@ -401,15 +401,18 @@ function FreeDialog({ cur, value, onClose, onAdd }: { cur: string; value: { name
 }
 
 function InvoiceView({ inv, reload }: { inv: Invoice; reload: () => Promise<void> }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const uid = useId();
   const today = zonedNow(useNow()).date;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; undo?: boolean } | null>(null);
   const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [reminding, setReminding] = useState(false);
   const [reason, setReason] = useState('');
   const v = viewStatus(inv, today);
+  const reminders = inv.reminders ?? [];
+  const dayOf = (ts: string) => formatIsoDate(zonedNow(new Date(ts)).date, lang);
   const act = async (fn: () => Promise<unknown>, ok: string | ((r: unknown) => string), undo = false) => {
     setBusy(true);
     setMsg(null);
@@ -428,6 +431,7 @@ function InvoiceView({ inv, reload }: { inv: Invoice; reload: () => Promise<void
         </div>
         <div className="row-actions">
           <button type="button" className="btn btn-secondary" onClick={() => window.print()}>{t('blPrint')}</button>
+          {inv.status === 'open' && inv.kind === 'invoice' && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setReminding(true)}>{t('blRemindBtn')}</button>}
           {inv.status === 'open' && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setPaying(true)}>{t('blPayBtn')}</button>}
           {inv.kind === 'invoice' && (inv.status === 'open' || inv.status === 'paid') && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setCancelling(true)}>{t('blCancel')}</button>}
         </div>
@@ -441,10 +445,26 @@ function InvoiceView({ inv, reload }: { inv: Invoice; reload: () => Promise<void
         )}
       </div>
       {!inv.has_owner && inv.kind === 'invoice' && <p className="notice notice-info no-print">{t('blPrintForOwner')}</p>}
+      {reminders.length > 0 && (
+        <section className="card stack no-print" aria-labelledby={`${uid}-rem`}>
+          <h2 id={`${uid}-rem`} className="h-sub">{t('blRemindHistory')}</h2>
+          <ul className="bl-reminders">
+            {reminders.map((r) => (
+              <li key={r.id}>
+                <span className="small">{t('blRemindHistRow', { d: dayOf(r.sent_at), p: formatIsoDate(r.pay_by, lang), by: r.sent_by_name ?? '–' })}</span>
+                {r.note && <p className="small muted iq-msg">{r.note}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <InvoiceDocument inv={inv} />
       <p className="small muted no-print">{t('blPrintHint')}</p>
       {paying && <PayDialog row={inv} busy={busy} onClose={() => setPaying(false)}
         onSave={async (date, method) => { if (await act(() => payInvoice(inv.id, date, method), t('blPaid', { no: inv.number ?? '' }), true)) setPaying(false); }} />}
+      {reminding && <RemindDialog busy={busy} issuer={inv.issuer?.name ?? ''} onClose={() => setReminding(false)}
+        row={{ ...inv, last_reminded_at: reminders[0]?.sent_at ?? null }}
+        onSend={async (payBy, note) => { if (await act(() => remindInvoice(inv.id, payBy, note), t('blRemindSent', { no: inv.number ?? '' }))) setReminding(false); }} />}
       {cancelling && (
         <Dialog open title={t('blCancelTitle', { no: inv.number ?? '' })} onClose={() => setCancelling(false)} actions={
           <>

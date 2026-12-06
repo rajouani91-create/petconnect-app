@@ -7,9 +7,11 @@ import { Field } from '../components/Field';
 import { Switch } from '../components/Switch';
 import { useNow } from '../lib/useNow';
 import { zonedNow } from '../lib/time';
+import { buildMessage } from '../../supabase/functions/push-senden/message.ts';
 import {
   FILTER_LABEL, INVOICE_FILTERS, PAY_LABEL, PAY_METHODS, SAMPLE_KEYS, SAMPLE_LABEL, STATUS_LABEL, STATUS_TONE, billingErrorKey, kpis, matchesFilter,
   money, payInvoice, practiceBilling, practiceInvoices, publishCatalog, samplePayload, saveBillingSettings, viewStatus, unpayInvoice,
+  addDays, canRemind, daysBetween, remindInvoice,
   type BillingData, type BillingSettings, type CatalogItem, type InvoiceFilter, type InvoiceRow, type PayMethod, type SampleKey,
 } from '../lib/billing';
 import { usePractice } from './PracticeProvider';
@@ -121,6 +123,7 @@ function Invoices({ rows, data, busy, run, onCatalog }: { rows: InvoiceRow[]; da
   const today = zonedNow(now).date;
   const [filter, setFilter] = useState<InvoiceFilter>('all');
   const [paying, setPaying] = useState<InvoiceRow | null>(null);
+  const [reminding, setReminding] = useState<InvoiceRow | null>(null);
   const k = useMemo(() => kpis(rows, today), [rows, today]);
   const cur = data.catalog?.currency ?? rows[0]?.currency ?? 'EUR';
   const shown = rows.filter((r) => matchesFilter(r, filter, today));
@@ -160,11 +163,17 @@ function Invoices({ rows, data, busy, run, onCatalog }: { rows: InvoiceRow[]; da
                     {r.status === 'paid' && r.paid_on ? ` · ${t('blPaidOn', { d: formatIsoDate(r.paid_on, lang), m: t(PAY_LABEL[r.pay_method ?? 'transfer']) })}` : r.due_date && r.kind === 'invoice' && r.status === 'open' ? ` · ${t('blDueOn', { d: formatIsoDate(r.due_date, lang) })}` : ''}
                     {r.cancelled_by_number ? ` · ${t('blCancelledBy', { no: r.cancelled_by_number })}` : ''}
                   </span>
+                  {r.status === 'open' && !!r.reminder_count && r.last_reminded_at && (
+                    <span className="small bl-reminded">{t('blReminded', { n: r.reminder_count, d: formatIsoDate(zonedNow(new Date(r.last_reminded_at)).date, lang) })}</span>
+                  )}
                 </div>
                 <span className="bl-amount mono">{money(Number(r.gross), r.currency, locale)}</span>
                 <span className={`pill ${STATUS_TONE[v]}`}>{t(STATUS_LABEL[v])}</span>
                 <div className="row-actions">
                   <Link to={`/praxis/abrechnung/${r.id}`} className="btn btn-secondary">{t(r.status === 'draft' ? 'blEditDraft' : 'blView')}</Link>
+                  {r.status === 'open' && r.kind === 'invoice' && (
+                    <button type="button" className="btn btn-secondary" disabled={busy} aria-label={t('blRemindBtnL', { no: r.number ?? '' })} onClick={() => setReminding(r)}>{t('blRemindShort')}</button>
+                  )}
                   {r.status === 'open' && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setPaying(r)}>{t('blPayBtn')}</button>}
                 </div>
               </li>
@@ -179,6 +188,10 @@ function Invoices({ rows, data, busy, run, onCatalog }: { rows: InvoiceRow[]; da
       {paying && <PayDialog row={paying} busy={busy} onClose={() => setPaying(null)}
         onSave={async (date, method) => {
           if (await run(() => payInvoice(paying.id, date, method), t('blPaid', { no: paying.number ?? '' }), () => unpayInvoice(paying.id))) setPaying(null);
+        }} />}
+      {reminding && <RemindDialog row={reminding} issuer={data.settings.legal_name || data.practice.name} busy={busy} onClose={() => setReminding(null)}
+        onSend={async (payBy, note) => {
+          if (await run(() => remindInvoice(reminding.id, payBy, note), t('blRemindSent', { no: reminding.number ?? '' }))) setReminding(null);
         }} />}
     </>
   );
@@ -210,6 +223,68 @@ export function PayDialog({ row, busy, onClose, onSave }: { row: { number: strin
           </div>
         </fieldset>
         <p className="small muted note-line">{t('blPayNote')}</p>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Zahlungserinnerung: neue Frist, persönliche Nachricht, Vorschau der Benachrichtigung */
+export function RemindDialog({ row, issuer, busy, onClose, onSend }: {
+  row: { number: string | null; pet_label: string; gross: number; currency: string; due_date: string | null; status: InvoiceRow['status']; kind: string; reachable?: boolean; last_reminded_at?: string | null };
+  issuer: string; busy: boolean; onClose: () => void; onSend: (payBy: string, note: string) => void;
+}) {
+  const { t, lang } = useI18n();
+  const uid = useId();
+  const now = useNow();
+  const today = zonedNow(now).date;
+  const min = addDays(today, 1), max = addDays(today, 60);
+  const [payBy, setPayBy] = useState(addDays(today, 7));
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState<MessageKey | null>(null);
+  const state = canRemind(row, now);
+  const late = row.due_date ? daysBetween(row.due_date, today) : 0;
+  const amount = money(Number(row.gross), row.currency, localeOf(lang));
+  const preview = buildMessage({
+    kind: 'invoice', ref_id: 'preview', slot: '', pet: row.pet_label, title: issuer, url: '', language: lang, subs: [],
+    info: { event: 'reminder', number: row.number ?? '', gross: Number(row.gross), currency: row.currency, due_on: payBy },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!payBy || payBy < min || payBy > max) { setErr('blErrPayBy'); return; }
+    if (note.trim().length > 300) { setErr('blErrNote'); return; }
+    onSend(payBy, note);
+  };
+  return (
+    <Dialog open title={t('blRemindBtn')} onClose={onClose} actions={
+      <>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>{t('close')}</button>
+        {state === 'ok' && <button type="submit" form={`${uid}-f`} className="btn btn-primary" disabled={busy}>{t('blRemindSend')}</button>}
+      </>
+    }>
+      <form id={`${uid}-f`} className="stack" onSubmit={submit} noValidate>
+        <p><span className="mono">{row.number}</span> · {row.pet_label} · <strong>{amount}</strong></p>
+        {row.due_date && (
+          <p className={`small${late > 0 ? ' tone-crit' : ' muted'}`}>
+            {late > 0 ? t('blRemindDueOver', { d: formatIsoDate(row.due_date, lang), n: late }) : t('blRemindDueOpen', { d: formatIsoDate(row.due_date, lang) })}
+          </p>
+        )}
+        {state === 'no_account' ? <p className="notice notice-info">{t('blRemindNoAccount')}</p>
+          : state === 'too_soon' ? <p className="notice notice-warn">{t('blErrRemindSoon')}</p>
+          : state === 'ok' ? (
+            <>
+              <Field id={`${uid}-d`} label={t('blRemindPayBy')} hint={t('blRemindPayByHint')} error={err === 'blErrPayBy' ? { key: err } : undefined} required>
+                {(a) => <input {...a} type="date" min={min} max={max} value={payBy} onChange={(e) => { setPayBy(e.target.value); setErr(null); }} />}
+              </Field>
+              <Field id={`${uid}-n`} label={t('blRemindNote')} hint={t('blRemindNoteHint')} error={err === 'blErrNote' ? { key: err } : undefined} optional>
+                {(a) => <textarea {...a} rows={3} maxLength={300} placeholder={t('blRemindNotePh')} value={note} onChange={(e) => { setNote(e.target.value); setErr(null); }} />}
+              </Field>
+              <div className="bl-remind-preview" aria-label={t('blRemindPreview')}>
+                <p className="small muted">{t('blRemindPreview')}</p>
+                <p className="bl-remind-push"><strong>{preview.title}</strong><br />{preview.body}</p>
+              </div>
+              <p className="small muted note-line">{t('blRemindHow')}</p>
+            </>
+          ) : null}
       </form>
     </Dialog>
   );
