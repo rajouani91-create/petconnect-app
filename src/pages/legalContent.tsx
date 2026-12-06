@@ -47,6 +47,7 @@ export function PrivacyBody() {
 
       <h2>3. Konto und Inhalte</h2>
       <p>Für Ihr Konto verarbeiten wir Ihre E-Mail-Adresse, Ihren Anzeigenamen und Ihre gewählte Sprache. Dazu kommen die Angaben, die Sie zu Ihren Tieren eintragen – zum Beispiel Tierakte, Medikamente, Termine, Erinnerungen, Notfallkarte, Fotos, Dokumente und Versicherung.</p>
+      <p><strong>Willkommens-E-Mail:</strong> Am Tag nach Ihrer Registrierung senden wir Ihnen einmalig eine E-Mail mit Hinweisen zur Einrichtung (zum Beispiel Impfungen eintragen, Benachrichtigungen einschalten, Tierarztpraxis speichern) über {FACTS.mail}. Dafür prüfen wir nur, welche dieser Funktionen Sie schon nutzen; außer Ihrem Anzeigenamen und dem Namen Ihres ersten Tieres enthält die E-Mail keine Angaben aus Ihrem Konto. Rechtsgrundlage ist unser berechtigtes Interesse, Ihnen die Nutzung des Dienstes zu erleichtern (Art. 6 Abs. 1 lit. f DSGVO). Sie können jederzeit über den Abmelde-Link in der E-Mail widersprechen.</p>
       <p>Zweck ist die Bereitstellung der Funktionen der App. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Nutzungsvertrag). Die Daten werden gespeichert, bis Sie Ihr Konto oder den jeweiligen Eintrag löschen.</p>
       <p>Angaben, die Sie mit Familie, Mithalter:innen oder einer Betreuung (Sitter) teilen, sehen nur die Personen, die Sie selbst eingeladen haben.</p>
       {/* RECHTLICH PRÜFEN: Gesundheitsdaten von Tieren sind keine besonderen Kategorien nach Art. 9 DSGVO – Einordnung bestätigen lassen. */}
