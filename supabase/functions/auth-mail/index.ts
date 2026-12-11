@@ -4,7 +4,7 @@
    Secrets (Supabase → Edge Functions → Secrets): SEND_EMAIL_HOOK_SECRET (Pflicht, Format v1,whsec_…), BREVO_API_KEY (Pflicht),
    MAIL_FROM (optional, Standard hello@petconnect24.com), MAIL_FROM_NAME (optional, Standard PetConnect24). */
 import { Webhook } from 'npm:standardwebhooks@1.0.0';
-import { handleHook, type HookPayload } from './handler.ts';
+import { handleHook, SendError, type HookPayload } from './handler.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const HOOK_SECRET = (Deno.env.get('SEND_EMAIL_HOOK_SECRET') ?? '').replace('v1,whsec_', '');
@@ -29,9 +29,10 @@ Deno.serve(async (req) => {
         // Diagnose ohne Geheimnisse: Status, Brevo-Fehlertext (gekürzt), Länge und Typ-Anfang des Schlüssels
         const detail = (await r.text().catch(() => '')).slice(0, 300);
         console.error('brevo', r.status, detail, 'keylen=' + BREVO_KEY.length, 'keystart=' + BREVO_KEY.slice(0, 7), 'from=' + FROM);
-        throw new Error('brevo');
+        throw new SendError(r.status, r.status >= 500 || r.status === 429);
       }
     },
+    log: (entry) => console.log(JSON.stringify(entry)),
   });
   return new Response(JSON.stringify(res.body), { status: res.status, headers: { 'content-type': 'application/json' } });
 });

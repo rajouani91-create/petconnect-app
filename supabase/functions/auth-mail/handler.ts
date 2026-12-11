@@ -9,9 +9,24 @@ export interface HookPayload {
 }
 export interface Deps {
   verify(body: string, headers: Record<string, string>): HookPayload;
+  /** Versand; wirft SendError (retryable = vorübergehender Fehler) oder einen Netzwerkfehler. */
   send(to: string, mail: Mail): Promise<void>;
   supabaseUrl: string;
+  /** Warten zwischen Versuchen (Tests ersetzen das). */
+  sleep?(ms: number): Promise<void>;
+  log?(entry: Record<string, unknown>): void;
 }
+
+/** Fehler des Versanddienstes. retryable: vorübergehend (5xx, 429), sonst endgültig (z. B. falscher Schlüssel). */
+export class SendError extends Error {
+  constructor(public readonly status: number, public readonly retryable: boolean) {
+    super(`send_failed_${status}`);
+  }
+}
+
+/** Wartezeiten vor dem 2. und 3. Versuch. Zusammen deutlich unter dem Zeitlimit des Auth-Hooks (5 s). */
+export const RETRY_DELAYS_MS = [400, 1200];
+const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export interface HookResult { status: number; body: unknown }
 
 const fail = (status: number, message: string): HookResult => ({ status, body: { error: { http_code: status, message } } });
@@ -41,10 +56,19 @@ export async function handleHook(body: string, headers: Record<string, string>, 
     name: cleanName(meta.display_name),
     practice: cleanName(meta.practice_name),
   });
-  try {
-    await deps.send(to, mail);
-  } catch {
-    return fail(502, 'Mailversand fehlgeschlagen');
+  // Kurze Störungen beim Versanddienst (z. B. Brevo 503) nicht als Fehler an die Registrierung weitergeben: bis zu 3 Versuche.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await deps.send(to, mail);
+      if (attempt > 0) deps.log?.({ event: 'auth-mail', kind, retried: attempt, ok: true });
+      return { status: 200, body: {} };
+    } catch (e) {
+      const retryable = !(e instanceof SendError) || e.retryable; // Netzwerkfehler: erneut versuchen
+      if (!retryable || attempt >= RETRY_DELAYS_MS.length) {
+        deps.log?.({ event: 'auth-mail', kind, attempts: attempt + 1, ok: false, status: e instanceof SendError ? e.status : 'network' });
+        return fail(502, 'Mailversand fehlgeschlagen');
+      }
+      await (deps.sleep ?? defaultSleep)(RETRY_DELAYS_MS[attempt]!);
+    }
   }
-  return { status: 200, body: {} };
 }

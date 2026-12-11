@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LANGS, KINDS, TEXTS } from './mailTexts';
 import { buildMail, cleanName, pickLang } from './build';
-import { handleHook, verifyUrl, type Deps, type HookPayload } from './handler';
+import { handleHook, RETRY_DELAYS_MS, SendError, verifyUrl, type Deps, type HookPayload } from './handler';
 
 const LINK = 'https://x.supabase.co/auth/v1/verify?token=abc&type=signup&redirect_to=https%3A%2F%2Fwww.petconnect24.com%2F';
 
@@ -67,7 +67,7 @@ describe('buildMail', () => {
 });
 
 function deps(payload: HookPayload | 'bad', send = vi.fn(async () => {})): Deps & { send: ReturnType<typeof vi.fn> } {
-  return { supabaseUrl: 'https://x.supabase.co/', verify: () => { if (payload === 'bad') throw new Error('sig'); return payload; }, send };
+  return { supabaseUrl: 'https://x.supabase.co/', verify: () => { if (payload === 'bad') throw new Error('sig'); return payload; }, send, sleep: vi.fn(async () => {}) };
 }
 const base = (over: Partial<HookPayload['email_data']> = {}, meta: Record<string, unknown> = { language: 'fr', display_name: 'Léa' }): HookPayload => ({
   user: { email: 'a@b.de', user_metadata: meta },
@@ -102,6 +102,26 @@ describe('handleHook', () => {
     const r = await handleHook('{}', {}, deps(base(), vi.fn(async () => { throw new Error('x'); })));
     expect(r.status).toBe(502);
     expect(r.body).toEqual({ error: { http_code: 502, message: 'Mailversand fehlgeschlagen' } });
+  });
+  it('kurze Störung (503): versucht es erneut und meldet Erfolg', async () => {
+    const send = vi.fn().mockRejectedValueOnce(new SendError(503, true)).mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(undefined);
+    const d = deps(base(), send);
+    expect(await handleHook('{}', {}, d)).toEqual({ status: 200, body: {} });
+    expect(send).toHaveBeenCalledTimes(3);
+    expect((d.sleep as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0])).toEqual(RETRY_DELAYS_MS);
+  });
+  it('dauerhafte Störung: nach 3 Versuchen 502', async () => {
+    const send = vi.fn(async () => { throw new SendError(503, true); });
+    expect((await handleHook('{}', {}, deps(base(), send))).status).toBe(502);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+  it('endgültiger Fehler (401, falscher Schlüssel): kein zweiter Versuch', async () => {
+    const send = vi.fn(async () => { throw new SendError(401, false); });
+    expect((await handleHook('{}', {}, deps(base(), send))).status).toBe(502);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('Wartezeiten bleiben unter dem Zeitlimit des Hooks', () => {
+    expect(RETRY_DELAYS_MS.reduce((a, b) => a + b, 0)).toBeLessThan(2500);
   });
   it('verifyUrl baut den Bestätigungslink', () => {
     expect(verifyUrl('https://x.supabase.co/', 'h h', 'recovery', 'https://a/b?c=1')).toBe('https://x.supabase.co/auth/v1/verify?token=h%20h&type=recovery&redirect_to=https%3A%2F%2Fa%2Fb%3Fc%3D1');
